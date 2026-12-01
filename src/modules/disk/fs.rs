@@ -1,9 +1,4 @@
-use crate::{
-    modules::nix::NixExpr,
-    ui::list::list_model::{ListItemGeneric, WithIdAndTitle},
-};
-use gettextrs::gettext;
-use relm4::gtk;
+use crate::modules::nix::NixExpr;
 use serde::Serialize;
 use std::collections::BTreeMap;
 
@@ -31,50 +26,6 @@ impl LinuxFs {
             LinuxFs::Ntfs => "ntfs",
         }
     }
-
-    pub fn all_list() -> Vec<LinuxFs> {
-        vec![LinuxFs::Exfat, LinuxFs::Btrfs, LinuxFs::Ext4]
-    }
-
-    pub fn to_list_item(
-        self,
-        group: Option<gtk::CheckButton>,
-        locale: Option<String>,
-    ) -> ListItemGeneric<Self> {
-        let selected: bool = matches!(self, LinuxFs::Ext4);
-        ListItemGeneric {
-            item: self,
-            group,
-            locale,
-            selected,
-        }
-    }
-}
-
-impl WithIdAndTitle for LinuxFs {
-    fn title(&self) -> String {
-        match self {
-            LinuxFs::Ext4 => self.as_str().to_string(),
-            LinuxFs::Btrfs => self.as_str().to_string(),
-            LinuxFs::Xfs => self.as_str().to_string(),
-            LinuxFs::F2fs => self.as_str().to_string(),
-            LinuxFs::Bcachefs => self.as_str().to_string(),
-            LinuxFs::Exfat => self.as_str().to_string(),
-            LinuxFs::Ntfs => self.as_str().to_string(),
-        }
-    }
-
-    fn subtitle(&self) -> String {
-        match self {
-            LinuxFs::Ext4 => self.as_str().to_string(),
-            LinuxFs::Btrfs => self.as_str().to_string(),
-            LinuxFs::Xfs => self.as_str().to_string(),
-            LinuxFs::F2fs => self.as_str().to_string(),
-            LinuxFs::Bcachefs => self.as_str().to_string(),
-            LinuxFs::Exfat => self.as_str().to_string(),
-            LinuxFs::Ntfs => self.as_str().to_string(),
-        }
-    }
 }
 
 /// Disko content type for a partition or encrypted/virtual device.
@@ -91,69 +42,6 @@ pub enum Content {
     Luks(LuksContent),
     /// LVM physical volume contributing to a named volume group.
     LvmPv { vg: String },
-}
-
-#[derive(Debug, Clone)]
-pub enum ContentUI {
-    Filesystem,
-    Btrfs,
-    Swap,
-}
-
-impl WithIdAndTitle for ContentUI {
-    fn title(&self) -> String {
-        match self {
-            ContentUI::Filesystem => gettext("Basic filesystem"),
-            ContentUI::Btrfs => gettext("Btrfs"),
-            ContentUI::Swap => gettext("Swapfile"),
-        }
-    }
-
-    fn subtitle(&self) -> String {
-        match self {
-            ContentUI::Filesystem => gettext("ext4, exfat, btrfs and others with single volume"),
-            ContentUI::Btrfs => gettext("subvolume support"),
-            ContentUI::Swap => gettext("swap space taken from disk"),
-        }
-    }
-}
-
-impl ContentUI {
-    pub fn as_str(&self) -> &str {
-        match self {
-            ContentUI::Filesystem => "fs",
-            ContentUI::Btrfs => "btrfs",
-            ContentUI::Swap => "swap",
-        }
-    }
-    pub fn from(str: &str) -> ContentUI {
-        match str {
-            "fs" => ContentUI::Filesystem,
-            "btrfs" => ContentUI::Btrfs,
-            "swap" => ContentUI::Swap,
-            _ => ContentUI::Filesystem,
-        }
-    }
-}
-
-impl ContentUI {
-    pub fn all_list() -> Vec<ContentUI> {
-        vec![Self::Filesystem, Self::Btrfs, Self::Swap]
-    }
-
-    pub fn to_list_item(
-        self,
-        group: Option<gtk::CheckButton>,
-        locale: Option<String>,
-    ) -> ListItemGeneric<Self> {
-        let selected: bool = matches!(self, ContentUI::Filesystem);
-        ListItemGeneric {
-            item: self,
-            group,
-            locale,
-            selected,
-        }
-    }
 }
 
 /// Simple formatted filesystem (`type = "filesystem"`).

@@ -4,12 +4,12 @@ use relm4::factory::FactoryVecDeque;
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
 use relm4::{adw::prelude::*, *};
 
-use crate::modules::disk::fs::ContentUI;
 use crate::modules::disk::{
     BtrfsContent, Content, DiskLayout, Fs, LinuxFs, MiB, PartitionDef, PartitionSize, Size,
     SwapContent,
 };
 use crate::ui::list::list_model::{ListItem, ListItemGeneric};
+use crate::ui::partitions::advanced::{ContentUI, LinuxFsUI};
 use crate::ui::partitions::partition_page::MOUNT_POINT_LIST;
 
 #[derive(Debug)]
@@ -19,10 +19,10 @@ pub struct AddPartitionDialogModel {
     pub creating_partition: bool,
     pub new_partition_size: size::Size,
     pub size_adjustment_value: f64,
-    pub content_choise: ContentUI,
     pub linux_fs: LinuxFs,
-    pub content_list_factory: FactoryVecDeque<ListItemGeneric<ContentUI>>,
-    pub filesystem_list_factory: FactoryVecDeque<ListItemGeneric<LinuxFs>>,
+    // for UI selection
+    pub linux_fs_ui: LinuxFsUI,
+    pub filesystem_list_factory: FactoryVecDeque<ListItemGeneric<LinuxFsUI>>,
     pub mountpoint_list_factory: FactoryVecDeque<ListItem>,
     pub stack_page: AddPartitionStackPage,
     pub partition_disko: Option<PartitionDef>,
@@ -33,9 +33,9 @@ pub struct AddPartitionDialogModel {
 pub enum AddPartitionDialogInput {
     SetStackPage(AddPartitionStackPage),
     SetPartitionSize(f64),
-    SelectLinuxFs(LinuxFs),
+    SelectLinuxFs(LinuxFsUI),
     DeSelectLinuxFs,
-    SetContent(ContentUI),
+    // SetContent(ContentUI),
     MountpointSelect(String),
     MountpointDeSelect(String),
     ClearMountpointList,
@@ -51,7 +51,7 @@ pub enum AddPartitionDialogOutput {
 pub enum AddPartitionStackPage {
     #[default]
     Size,
-    Content,
+    // Content,
     FilsSystemFormat,
     MountPoint,
 }
@@ -90,53 +90,53 @@ impl Component for AddPartitionDialogModel {
                                 set_label: &gettext("Next"),
                                 add_css_class: "suggested-action",
                                 connect_clicked[sender] => move |_| {
-                                    sender.input(AddPartitionDialogInput::SetStackPage(AddPartitionStackPage::Content));
+                                    sender.input(AddPartitionDialogInput::SetStackPage(AddPartitionStackPage::FilsSystemFormat));
                                 }
                             }
                         }
                     },
-                    AddPartitionStackPage::Content => {
-                        adw::HeaderBar {
-                            set_show_end_title_buttons: false,
-                            #[wrap(Some)]
-                            set_title_widget = &adw::WindowTitle {
-                                set_title: &gettext("Select Content"),
-                            },
-                            pack_start = &gtk::Button {
-                                set_label: &gettext("Size"),
-                                connect_clicked[sender] => move |_| {
-                                    sender.input(AddPartitionDialogInput::SetStackPage(AddPartitionStackPage::Size));
-                                }
-                            },
-                            // 1. FilesSystems with single mountpoint named ContentUI::Filesystem (ext, exfat ...)
-                            // 2. With multiple mountpoints ContentUI::Btrfs (Btrfs)
-                            // 3. Swap options for swap
-                            // 4. Final Content struct will be wrapped to LuksContent if set true
-                            pack_end = match &model.content_choise {
-                                ContentUI::Filesystem => &gtk::Button {
-                                    set_label: &gettext("Next"),
-                                    add_css_class: "suggested-action",
-                                    connect_clicked[sender] => move |_| {
-                                        sender.input(AddPartitionDialogInput::SetStackPage(AddPartitionStackPage::FilsSystemFormat));
-                                    }
-                                },
-                                ContentUI::Btrfs => &gtk::Button {
-                                    set_label: &gettext("Subvolums"),
-                                    add_css_class: "suggested-action",
-                                    connect_clicked[sender] => move |_| {
-                                        sender.input(AddPartitionDialogInput::SetStackPage(AddPartitionStackPage::MountPoint));
-                                    }
-                                },
-                                ContentUI::Swap => &gtk::Button {
-                                    set_label: &gettext("Swap"),
-                                    add_css_class: "suggested-action",
-                                    // connect_clicked[sender] => move |_| {
-                                    //     sender.input(AddPartitionDialogInput::SetStackPage(AddPartitionStackPage::Content));
-                                    // }
-                                },
-                            },
-                        }
-                    }
+                    // AddPartitionStackPage::Content => {
+                    //     adw::HeaderBar {
+                    //         set_show_end_title_buttons: false,
+                    //         #[wrap(Some)]
+                    //         set_title_widget = &adw::WindowTitle {
+                    //             set_title: &gettext("Select Content"),
+                    //         },
+                    //         pack_start = &gtk::Button {
+                    //             set_label: &gettext("Size"),
+                    //             connect_clicked[sender] => move |_| {
+                    //                 sender.input(AddPartitionDialogInput::SetStackPage(AddPartitionStackPage::Size));
+                    //             }
+                    //         },
+                    //         // 1. FilesSystems with single mountpoint named ContentUI::Filesystem (ext, exfat ...)
+                    //         // 2. With multiple mountpoints ContentUI::Btrfs (Btrfs)
+                    //         // 3. Swap options for swap
+                    //         // 4. Final Content struct will be wrapped to LuksContent if set true
+                    //         pack_end = match &model.content_choise {
+                    //             ContentUI::Filesystem => &gtk::Button {
+                    //                 set_label: &gettext("Next"),
+                    //                 add_css_class: "suggested-action",
+                    //                 connect_clicked[sender] => move |_| {
+                    //                     sender.input(AddPartitionDialogInput::SetStackPage(AddPartitionStackPage::FilsSystemFormat));
+                    //                 }
+                    //             },
+                    //             ContentUI::Btrfs => &gtk::Button {
+                    //                 set_label: &gettext("Subvolums"),
+                    //                 add_css_class: "suggested-action",
+                    //                 connect_clicked[sender] => move |_| {
+                    //                     sender.input(AddPartitionDialogInput::SetStackPage(AddPartitionStackPage::MountPoint));
+                    //                 }
+                    //             },
+                    //             ContentUI::Swap => &gtk::Button {
+                    //                 set_label: &gettext("Swap"),
+                    //                 add_css_class: "suggested-action",
+                    //                 // connect_clicked[sender] => move |_| {
+                    //                 //     sender.input(AddPartitionDialogInput::SetStackPage(AddPartitionStackPage::Content));
+                    //                 // }
+                    //             },
+                    //         },
+                    //     }
+                    // }
                     AddPartitionStackPage::FilsSystemFormat => {
                         adw::HeaderBar {
                             set_show_end_title_buttons: false,
@@ -148,15 +148,25 @@ impl Component for AddPartitionDialogModel {
                                 set_label: &gettext("Back"),
                                 connect_clicked[sender] => move |_| {
                                     sender.input(AddPartitionDialogInput::DeSelectLinuxFs);
-                                    sender.input(AddPartitionDialogInput::SetStackPage(AddPartitionStackPage::Content));
+                                    sender.input(AddPartitionDialogInput::SetStackPage(AddPartitionStackPage::Size));
                                 }
                             },
-                            pack_end = &gtk::Button {
-                                set_label: &gettext("Apply"),
-                                add_css_class: "suggested-action",
-                                connect_clicked[sender] => move |_| {
-                                    sender.input(AddPartitionDialogInput::SetStackPage(AddPartitionStackPage::MountPoint));
-                                }
+                            pack_end = match model.linux_fs_ui {
+                                LinuxFsUI::Swap => &gtk::Button {
+                                    set_label: &gettext("Apply"),
+                                    add_css_class: "suggested-action",
+                                    connect_clicked[sender, dialog] => move |_| {
+                                        sender.input(AddPartitionDialogInput::Apply);
+                                        dialog.close();
+                                    }
+                                },
+                                _ => &gtk::Button {
+                                    set_label: &gettext("Next"),
+                                    add_css_class: "suggested-action",
+                                    connect_clicked[sender] => move |_| {
+                                        sender.input(AddPartitionDialogInput::SetStackPage(AddPartitionStackPage::MountPoint));
+                                    }
+                                },
                             },
                         }
                     },
@@ -167,21 +177,12 @@ impl Component for AddPartitionDialogModel {
                             set_title_widget = &adw::WindowTitle {
                                 set_title: &gettext("Mount partition"),
                             },
-                            pack_start = match model.content_choise {
-                                ContentUI::Filesystem => &gtk::Button {
-                                    set_label: &gettext("Back"),
-                                    connect_clicked[sender] => move |_| {
-                                        sender.input(AddPartitionDialogInput::ClearMountpointList);
-                                        sender.input(AddPartitionDialogInput::SetStackPage(AddPartitionStackPage::FilsSystemFormat));
-                                    }
-                                },
-                                ContentUI::Btrfs | ContentUI::Swap => &gtk::Button {
-                                    set_label: &gettext("Back"),
-                                    connect_clicked[sender] => move |_| {
-                                        sender.input(AddPartitionDialogInput::ClearMountpointList);
-                                        sender.input(AddPartitionDialogInput::SetStackPage(AddPartitionStackPage::Content));
-                                    }
-                                },
+                            pack_start = &gtk::Button {
+                                set_label: &gettext("Back"),
+                                connect_clicked[sender] => move |_| {
+                                    sender.input(AddPartitionDialogInput::ClearMountpointList);
+                                    sender.input(AddPartitionDialogInput::SetStackPage(AddPartitionStackPage::FilsSystemFormat));
+                                }
                             },
                             pack_end = &gtk::Button {
                                 set_label: &gettext("Apply"),
@@ -263,12 +264,6 @@ impl Component for AddPartitionDialogModel {
                                 }
                             }
                         },
-                        AddPartitionStackPage::Content => {
-                            adw::PreferencesPage {
-                                #[local_ref]
-                                content_list_factory_widget -> adw::PreferencesGroup {},
-                            }
-                        },
                         AddPartitionStackPage::FilsSystemFormat => {
                             adw::PreferencesPage {
                                 #[local_ref]
@@ -298,7 +293,7 @@ impl Component for AddPartitionDialogModel {
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
-        let model = Self {
+        let mut model = Self {
             disk_layout: init.disk_layout,
             name: init.name,
             creating_partition: init.creating_partition,
@@ -307,17 +302,17 @@ impl Component for AddPartitionDialogModel {
             stack_page: AddPartitionStackPage::Size,
             filesystem_list_factory: init.filesystem_list_factory,
             mountpoint_list_factory: init.mountpoint_list_factory,
-            content_choise: init.content_choise,
-            content_list_factory: init.content_list_factory,
             partition_disko: init.partition_disko,
             linux_fs: init.linux_fs,
+            linux_fs_ui: init.linux_fs_ui,
             mountpoint_list: init.mountpoint_list,
         };
 
-        let content_list_factory_widget = model.content_list_factory.widget();
         let filesystem_list_factory_widget = model.filesystem_list_factory.widget();
         let mountpoint_list_factory_widget = model.mountpoint_list_factory.widget();
         let widgets = view_output!();
+
+        model.refresh_mountpoint_list();
 
         ComponentParts { model, widgets }
     }
@@ -333,39 +328,10 @@ impl Component for AddPartitionDialogModel {
             }
             AddPartitionDialogInput::SelectLinuxFs(filesystem) => {
                 debug!("SelectLinuxFs: {filesystem:?}");
-                self.linux_fs = filesystem;
+                self.linux_fs_ui = filesystem;
+                self.refresh_mountpoint_list();
             }
             AddPartitionDialogInput::DeSelectLinuxFs => {}
-            AddPartitionDialogInput::SetContent(partition_content) => {
-                self.content_choise = partition_content;
-
-                match self.content_choise {
-                    ContentUI::Filesystem => {
-                        self.refresh_mountpoint_list();
-                    }
-                    ContentUI::Btrfs => {
-                        self.refresh_mountpoint_list();
-
-                        self.partition_disko = PartitionDef {
-                            label: None,
-                            size: PartitionSize::Gib(Size::new(2)),
-                            type_code: None,
-                            content: Some(Content::Btrfs(BtrfsContent::default())),
-                        }
-                        .into();
-                    }
-                    ContentUI::Swap => {
-                        self.partition_disko = PartitionDef {
-                            label: None,
-                            size: PartitionSize::Gib(Size::new(2)),
-                            type_code: None,
-                            content: Some(Content::Swap(SwapContent::default())),
-                        }
-                        .into();
-                    }
-                }
-                debug!("self.partition_disko: {:?}", self.partition_disko);
-            }
             AddPartitionDialogInput::MountpointSelect(id) => {
                 debug!("added mountpoint: {:?}", id);
                 self.mountpoint_list.push(id);
@@ -376,42 +342,52 @@ impl Component for AddPartitionDialogModel {
             }
             AddPartitionDialogInput::ClearMountpointList => self.mountpoint_list.clear(),
             AddPartitionDialogInput::Apply => {
-                let fs = match self.linux_fs.as_str() {
-                    "/boot" => Fs::efi(self.mountpoint_list.first().unwrap()),
-                    _ => Fs::linux(self.linux_fs.clone(), self.mountpoint_list.first().unwrap()),
-                };
+                use LinuxFsUI::*;
 
-                match self.content_choise {
-                    ContentUI::Filesystem => {
+                match self.linux_fs_ui {
+                    Ext4 | Xfs | F2fs | Bcachefs | Exfat | Ntfs => {
                         self.partition_disko = PartitionDef {
                             label: Some("tets".into()),
                             size: PartitionSize::Gib(Size::new(2)),
                             type_code: None,
-                            content: Some(Content::Filesystem(fs)),
+                            content: Some(Content::Filesystem(Fs::linux(
+                                self.linux_fs_ui.to_linux_fs(),
+                                self.mountpoint_list.first().unwrap(),
+                            ))),
                         }
                         .into();
                     }
-                    ContentUI::Btrfs => {
-                        // self.partition_disko = PartitionDef {
-                        //     label: None,
-                        //     size: PartitionSize::Gib(Size::new(2)),
-                        //     type_code: None,
-                        //     content: Some(Content::Btrfs(BtrfsContent::default())),
-                        // }
-                        // .into();
+                    LinuxFsUI::Vfat => {
+                        self.partition_disko = PartitionDef {
+                            label: Some("vfat".into()),
+                            size: PartitionSize::Gib(Size::new(2)),
+                            type_code: None,
+                            content: Some(Content::Filesystem(Fs::efi(
+                                self.mountpoint_list.first().unwrap(),
+                            ))),
+                        }
+                        .into();
                     }
-                    ContentUI::Swap => {
-                        // self.partition_disko = PartitionDef {
-                        //     label: None,
-                        //     size: PartitionSize::Gib(Size::new(2)),
-                        //     type_code: None,
-                        //     content: Some(Content::Swap(SwapContent::default())),
-                        // }
-                        // .into();
+                    LinuxFsUI::Btrfs => {
+                        self.partition_disko = PartitionDef {
+                            label: Some("btrfs".into()),
+                            size: PartitionSize::Gib(Size::new(2)),
+                            type_code: None,
+                            content: Some(Content::Btrfs(BtrfsContent::default())),
+                        }
+                        .into();
                     }
-                }
-                // }
-                //
+                    LinuxFsUI::Swap => {
+                        self.partition_disko = PartitionDef {
+                            label: Some("swap".into()),
+                            size: PartitionSize::Gib(Size::new(2)),
+                            type_code: None,
+                            content: Some(Content::Swap(SwapContent::default())),
+                        }
+                        .into();
+                    }
+                };
+
                 sender.output(AddPartitionDialogOutput::Apply(
                     self.partition_disko.clone().unwrap(),
                 ));
@@ -426,7 +402,7 @@ impl AddPartitionDialogModel {
         // Create mountpoint widget components
         let mut mountpoint_list_guard = self.mountpoint_list_factory.guard();
         mountpoint_list_guard.clear();
-        let group = match self.content_choise {
+        let group = match self.linux_fs_ui.to_content_ui() {
             ContentUI::Filesystem => Some(gtk::CheckButton::new()),
             ContentUI::Btrfs | ContentUI::Swap => None,
         };

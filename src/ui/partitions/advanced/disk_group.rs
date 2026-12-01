@@ -1,7 +1,7 @@
-use crate::modules::disk::fs::ContentUI;
 use crate::modules::disk::{self, GiB};
 use crate::ui::list::list_model::ListItemMsgGeneric;
 use crate::ui::partitions::advanced::add_partition_dialog::AddPartitionDialogOutput;
+use crate::ui::partitions::advanced::{ContentUI, LinuxFsUI};
 use crate::{
     modules::disk::{DiskLayout, LinuxFs, MiB, PartitionDef},
     ui::{
@@ -41,12 +41,11 @@ pub enum AdvancedDiskGroupMsg {
     Input(Option<String>),
     // Apply,
     Delete(String),
-    FileSystemSelect(LinuxFs),
+    FileSystemSelect(LinuxFsUI),
     FileSystemDeSelect,
     // SetSizeType(SizeType),
     // Validate,
     NoOperation,
-    PartitionContent(ContentUI),
     MountpointSelect(String),
     MountpointDeSelect(String),
     AddPartition(PartitionDef),
@@ -273,11 +272,6 @@ impl FactoryComponent for AdvancedDiskGroup {
                     d.widget().present(Some(&widgets.root));
                 }
             }
-            AdvancedDiskGroupMsg::PartitionContent(partition_content) => {
-                if let Some(dialog) = &self.add_partition_dialog {
-                    dialog.emit(AddPartitionDialogInput::SetContent(partition_content))
-                }
-            }
             AdvancedDiskGroupMsg::FileSystemSelect(id) => {
                 if let Some(dialog) = &self.add_partition_dialog {
                     dialog.emit(AddPartitionDialogInput::SelectLinuxFs(id))
@@ -333,17 +327,9 @@ impl AdvancedDiskGroup {
             new_partition_size: self.new_partition_size,
             size_adjustment_value: self.disk_layout.free_space::<MiB>().to_bytes() as f64,
             stack_page: AddPartitionStackPage::default(),
-            content_choise: ContentUI::Filesystem,
-            content_list_factory: FactoryVecDeque::builder().launch_default().forward(
-                sender.input_sender(),
-                |msg: ListItemMsgGeneric<ContentUI>| match msg {
-                    ListItemMsgGeneric::Select(id) => AdvancedDiskGroupMsg::PartitionContent(id),
-                    ListItemMsgGeneric::Deselect(_key) => AdvancedDiskGroupMsg::NoOperation,
-                },
-            ),
             filesystem_list_factory: FactoryVecDeque::builder().launch_default().forward(
                 sender.input_sender(),
-                |msg: ListItemMsgGeneric<LinuxFs>| match msg {
+                |msg: ListItemMsgGeneric<LinuxFsUI>| match msg {
                     ListItemMsgGeneric::Select(id) => AdvancedDiskGroupMsg::FileSystemSelect(id),
                     ListItemMsgGeneric::Deselect(_id) => AdvancedDiskGroupMsg::NoOperation,
                 },
@@ -357,34 +343,24 @@ impl AdvancedDiskGroup {
             ),
             partition_disko: None,
             linux_fs: LinuxFs::Ext4,
+            linux_fs_ui: LinuxFsUI::Ext4,
             mountpoint_list: vec![],
         };
-
-        // Partiiton Content (ext4, swap, luks) widget components. Single selection
-        let content_list_group = gtk::CheckButton::new();
-        dialog_model.content_list_factory.extend(
-            ContentUI::all_list()
-                .into_iter()
-                .map(|item| item.to_list_item(content_list_group.clone().into(), None)),
-        );
 
         // filesystem widget components
         let fs_group = gtk::CheckButton::new();
         dialog_model.filesystem_list_factory.extend(
-            LinuxFs::all_list()
+            LinuxFsUI::all_list()
                 .into_iter()
                 .map(|item| item.to_list_item(fs_group.clone().into(), None)),
         );
 
-        let add_partition_dialog = AddPartitionDialogModel::builder()
+        AddPartitionDialogModel::builder()
             .launch(dialog_model)
             .forward(sender.input_sender(), |message| match message {
                 AddPartitionDialogOutput::Apply(partition_def) => {
                     AdvancedDiskGroupMsg::AddPartition(partition_def)
                 }
-            });
-        add_partition_dialog.emit(AddPartitionDialogInput::SetContent(ContentUI::Filesystem));
-
-        add_partition_dialog
+            })
     }
 }
