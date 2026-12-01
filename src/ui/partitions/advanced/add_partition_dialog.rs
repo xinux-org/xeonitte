@@ -5,8 +5,7 @@ use relm4::{Component, ComponentParts, ComponentSender, gtk};
 use relm4::{adw::prelude::*, *};
 
 use crate::modules::disk::{
-    BtrfsContent, Content, DiskLayout, Fs, LinuxFs, MiB, PartitionDef, PartitionSize, Size,
-    SwapContent,
+    BtrfsContent, Content, DiskLayout, Fs, MiB, PartitionDef, PartitionSize, Size, SwapContent,
 };
 use crate::ui::list::list_model::{ListItem, ListItemGeneric};
 use crate::ui::partitions::advanced::{ContentUI, LinuxFsUI};

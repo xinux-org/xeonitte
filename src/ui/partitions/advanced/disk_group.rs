@@ -1,7 +1,7 @@
 use crate::modules::disk::{self, GiB};
 use crate::ui::list::list_model::ListItemMsgGeneric;
+use crate::ui::partitions::advanced::LinuxFsUI;
 use crate::ui::partitions::advanced::add_partition_dialog::AddPartitionDialogOutput;
-use crate::ui::partitions::advanced::{ContentUI, LinuxFsUI};
 use crate::{
     modules::disk::{DiskLayout, LinuxFs, MiB, PartitionDef},
     ui::{
