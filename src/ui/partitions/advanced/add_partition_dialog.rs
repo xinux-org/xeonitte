@@ -19,8 +19,6 @@ pub struct AddPartitionDialogModel {
     pub creating_partition: bool,
     pub new_partition_size: size::Size,
     pub size_adjustment_value: f64,
-    pub linux_fs: LinuxFs,
-    // for UI selection
     pub linux_fs_ui: LinuxFsUI,
     pub filesystem_list_factory: FactoryVecDeque<ListItemGeneric<LinuxFsUI>>,
     pub mountpoint_list_factory: FactoryVecDeque<ListItem>,
@@ -35,7 +33,6 @@ pub enum AddPartitionDialogInput {
     SetPartitionSize(f64),
     SelectLinuxFs(LinuxFsUI),
     DeSelectLinuxFs,
-    // SetContent(ContentUI),
     MountpointSelect(String),
     MountpointDeSelect(String),
     ClearMountpointList,
@@ -51,7 +48,6 @@ pub enum AddPartitionDialogOutput {
 pub enum AddPartitionStackPage {
     #[default]
     Size,
-    // Content,
     FilsSystemFormat,
     MountPoint,
 }
@@ -95,48 +91,6 @@ impl Component for AddPartitionDialogModel {
                             }
                         }
                     },
-                    // AddPartitionStackPage::Content => {
-                    //     adw::HeaderBar {
-                    //         set_show_end_title_buttons: false,
-                    //         #[wrap(Some)]
-                    //         set_title_widget = &adw::WindowTitle {
-                    //             set_title: &gettext("Select Content"),
-                    //         },
-                    //         pack_start = &gtk::Button {
-                    //             set_label: &gettext("Size"),
-                    //             connect_clicked[sender] => move |_| {
-                    //                 sender.input(AddPartitionDialogInput::SetStackPage(AddPartitionStackPage::Size));
-                    //             }
-                    //         },
-                    //         // 1. FilesSystems with single mountpoint named ContentUI::Filesystem (ext, exfat ...)
-                    //         // 2. With multiple mountpoints ContentUI::Btrfs (Btrfs)
-                    //         // 3. Swap options for swap
-                    //         // 4. Final Content struct will be wrapped to LuksContent if set true
-                    //         pack_end = match &model.content_choise {
-                    //             ContentUI::Filesystem => &gtk::Button {
-                    //                 set_label: &gettext("Next"),
-                    //                 add_css_class: "suggested-action",
-                    //                 connect_clicked[sender] => move |_| {
-                    //                     sender.input(AddPartitionDialogInput::SetStackPage(AddPartitionStackPage::FilsSystemFormat));
-                    //                 }
-                    //             },
-                    //             ContentUI::Btrfs => &gtk::Button {
-                    //                 set_label: &gettext("Subvolums"),
-                    //                 add_css_class: "suggested-action",
-                    //                 connect_clicked[sender] => move |_| {
-                    //                     sender.input(AddPartitionDialogInput::SetStackPage(AddPartitionStackPage::MountPoint));
-                    //                 }
-                    //             },
-                    //             ContentUI::Swap => &gtk::Button {
-                    //                 set_label: &gettext("Swap"),
-                    //                 add_css_class: "suggested-action",
-                    //                 // connect_clicked[sender] => move |_| {
-                    //                 //     sender.input(AddPartitionDialogInput::SetStackPage(AddPartitionStackPage::Content));
-                    //                 // }
-                    //             },
-                    //         },
-                    //     }
-                    // }
                     AddPartitionStackPage::FilsSystemFormat => {
                         adw::HeaderBar {
                             set_show_end_title_buttons: false,
@@ -303,7 +257,6 @@ impl Component for AddPartitionDialogModel {
             filesystem_list_factory: init.filesystem_list_factory,
             mountpoint_list_factory: init.mountpoint_list_factory,
             partition_disko: init.partition_disko,
-            linux_fs: init.linux_fs,
             linux_fs_ui: init.linux_fs_ui,
             mountpoint_list: init.mountpoint_list,
         };

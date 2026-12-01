@@ -342,7 +342,6 @@ impl AdvancedDiskGroup {
                 },
             ),
             partition_disko: None,
-            linux_fs: LinuxFs::Ext4,
             linux_fs_ui: LinuxFsUI::Ext4,
             mountpoint_list: vec![],
         };
