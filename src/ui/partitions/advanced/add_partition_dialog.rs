@@ -24,6 +24,8 @@ pub struct AddPartitionDialogModel {
     pub stack_page: AddPartitionStackPage,
     pub partition_disko: Option<PartitionDef>,
     pub mountpoint_list: Vec<String>,
+    pub is_label_name_valid: bool,
+    pub label_name: String,
 }
 
 #[derive(Debug)]
@@ -36,6 +38,7 @@ pub enum AddPartitionDialogInput {
     MountpointDeSelect(String),
     ClearMountpointList,
     Apply,
+    SetVolumeLabelName(String),
 }
 
 #[derive(Debug)]
@@ -108,6 +111,8 @@ impl Component for AddPartitionDialogModel {
                                 LinuxFsUI::Swap => &gtk::Button {
                                     set_label: &gettext("Apply"),
                                     add_css_class: "suggested-action",
+                                    #[watch]
+                                    set_sensitive: model.is_label_name_valid,
                                     connect_clicked[sender, dialog] => move |_| {
                                         sender.input(AddPartitionDialogInput::Apply);
                                         dialog.close();
@@ -116,6 +121,8 @@ impl Component for AddPartitionDialogModel {
                                 _ => &gtk::Button {
                                     set_label: &gettext("Next"),
                                     add_css_class: "suggested-action",
+                                    #[watch]
+                                    set_sensitive: model.is_label_name_valid,
                                     connect_clicked[sender] => move |_| {
                                         sender.input(AddPartitionDialogInput::SetStackPage(AddPartitionStackPage::MountPoint));
                                     }
@@ -219,6 +226,16 @@ impl Component for AddPartitionDialogModel {
                         },
                         AddPartitionStackPage::FilsSystemFormat => {
                             adw::PreferencesPage {
+                                adw::PreferencesGroup {
+                                    #[name(name_entry)]
+                                    adw::EntryRow {
+                                        set_title: &gettext("Volume Name"),
+                                        set_use_underline: true,
+                                        connect_changed[sender] => move |entry| {
+                                            sender.input(AddPartitionDialogInput::SetVolumeLabelName(entry.text().to_string()));
+                                        }
+                                    },
+                                },
                                 #[local_ref]
                                 filesystem_list_factory_widget -> adw::PreferencesGroup {},
                             }
@@ -258,6 +275,8 @@ impl Component for AddPartitionDialogModel {
             partition_disko: init.partition_disko,
             linux_fs_ui: init.linux_fs_ui,
             mountpoint_list: init.mountpoint_list,
+            is_label_name_valid: init.is_label_name_valid,
+            label_name: init.label_name,
         };
 
         let filesystem_list_factory_widget = model.filesystem_list_factory.widget();
@@ -299,7 +318,7 @@ impl Component for AddPartitionDialogModel {
                 match self.linux_fs_ui {
                     Ext4 | Xfs | F2fs | Bcachefs | Exfat | Ntfs => {
                         self.partition_disko = PartitionDef {
-                            label: Some("tets".into()),
+                            label: Some(self.label_name.clone()),
                             size: PartitionSize::Gib(Size::new(2)),
                             type_code: None,
                             content: Some(Content::Filesystem(Fs::linux(
@@ -311,7 +330,7 @@ impl Component for AddPartitionDialogModel {
                     }
                     LinuxFsUI::Vfat => {
                         self.partition_disko = PartitionDef {
-                            label: Some("vfat".into()),
+                            label: Some(self.label_name.clone()),
                             size: PartitionSize::Gib(Size::new(2)),
                             type_code: None,
                             content: Some(Content::Filesystem(Fs::efi(
@@ -322,7 +341,7 @@ impl Component for AddPartitionDialogModel {
                     }
                     LinuxFsUI::Btrfs => {
                         self.partition_disko = PartitionDef {
-                            label: Some("btrfs".into()),
+                            label: Some(self.label_name.clone()),
                             size: PartitionSize::Gib(Size::new(2)),
                             type_code: None,
                             content: Some(Content::Btrfs(BtrfsContent::default())),
@@ -331,7 +350,7 @@ impl Component for AddPartitionDialogModel {
                     }
                     LinuxFsUI::Swap => {
                         self.partition_disko = PartitionDef {
-                            label: Some("swap".into()),
+                            label: Some(self.label_name.clone()),
                             size: PartitionSize::Gib(Size::new(2)),
                             type_code: None,
                             content: Some(Content::Swap(SwapContent::default())),
@@ -344,6 +363,12 @@ impl Component for AddPartitionDialogModel {
                     self.partition_disko.clone().unwrap(),
                 ));
                 debug!("outputing of AddPartitionDialogOutput::Apply");
+            }
+            AddPartitionDialogInput::SetVolumeLabelName(name) => {
+                debug!("AddPartitionDialogInput::SetVolumeLabelName: {:?}", name);
+                debug!("init.name: {:?}", self.name);
+                self.is_label_name_valid = !name.is_empty();
+                self.label_name = name;
             }
         }
     }

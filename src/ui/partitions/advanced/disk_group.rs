@@ -315,6 +315,8 @@ impl AdvancedDiskGroup {
             partition_disko: None,
             linux_fs_ui: LinuxFsUI::Ext4,
             mountpoint_list: vec![],
+            is_label_name_valid: false,
+            label_name: String::new(),
         };
 
         // filesystem widget components
