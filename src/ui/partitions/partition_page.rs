@@ -393,30 +393,8 @@ impl SimpleComponent for PartitionModel {
                 advansed_partition_groups_guard.clear();
 
                 for disk in &self.disks_list {
-                    let mut part_factoryvec: FactoryVecDeque<Partition> =
+                    let part_factoryvec: FactoryVecDeque<Partition> =
                         FactoryVecDeque::builder().launch_default().detach();
-                    let mut part_guard = part_factoryvec.guard();
-
-                    for part in &disk.partitions {
-                        info!(
-                            "Partition: {:?} length {}",
-                            part.name,
-                            size::Size::from_bytes(part.size)
-                        );
-                        part_guard.push_back(Partition {
-                            is_swap: false,
-                            is_boot: false,
-                            is_full: false,
-                            partition_disko: PartitionDef {
-                                label: Some(part.name.clone()),
-                                size: PartitionSize::Mib(disk::Size::<MiB>::new(part.size)),
-                                type_code: None,
-                                content: None,
-                            },
-                        });
-                    }
-
-                    part_guard.drop();
 
                     advansed_partition_groups_guard.push_back(AdvancedDiskGroup {
                         name: disk.name.to_string(),
