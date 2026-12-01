@@ -13,7 +13,7 @@ use crate::{
             partition_row::{Partition, PartitionOut},
         },
     },
-    utils::{SizeType, represent},
+    utils::SizeType,
 };
 use gettextrs::gettext;
 use log::debug;
@@ -37,9 +37,6 @@ pub struct AdvancedDiskGroup {
 #[derive(Debug)]
 pub enum AdvancedDiskGroupMsg {
     AddPartitionDialog,
-    CloseEntry,
-    Input(Option<String>),
-    // Apply,
     Delete(String),
     FileSystemSelect(LinuxFsUI),
     FileSystemDeSelect,
@@ -221,32 +218,6 @@ impl FactoryComponent for AdvancedDiskGroup {
         sender: FactorySender<Self>,
     ) {
         match message {
-            AdvancedDiskGroupMsg::CloseEntry => {
-                self.creating_partition = false;
-                // widgets.size_entry.remove_css_class("focused");
-                // widgets.apply_button.set_can_target(false);
-                // widgets.apply_button.add_css_class("dimmed");
-            }
-
-            AdvancedDiskGroupMsg::Input(x) => {
-                let x = x.unwrap_or_default();
-                match x.parse::<f64>() {
-                    Ok(y) => {
-                        self.new_partition_size = represent(self.size_type, y);
-
-                        // sender.input(PartitionGroupMsg::Validate);
-                    }
-                    Err(_) => {
-                        if x.is_empty() {
-                            // self.new_partition_size = Size::default();
-                        }
-
-                        // widgets.size_entry.add_css_class("error");
-                        // widgets.apply_button.set_can_target(false);
-                        // widgets.apply_button.add_css_class("dimmed");
-                    }
-                }
-            }
             AdvancedDiskGroupMsg::Delete(name) => {
                 let (index, _partition) = self
                     .partitions
