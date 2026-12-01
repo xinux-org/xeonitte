@@ -98,7 +98,7 @@ impl WithIdAndTitle for LinuxFsUI {
     }
 
     fn subtitle(&self) -> String {
-        self.as_str().to_string()
+        String::new()
     }
 }
 
