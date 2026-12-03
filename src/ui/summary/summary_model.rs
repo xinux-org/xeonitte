@@ -109,7 +109,7 @@ impl SimpleComponent for SummaryModel {
                                 },
                             }
                         }
-                        Some(PartitionSchema::Custom(_partitions)) => {
+                        Some(PartitionSchema::Custom(_disks)) => {
                             #[local]
                             custompartitiongroup -> adw::PreferencesGroup {
                                 #[watch]

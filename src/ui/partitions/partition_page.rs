@@ -8,7 +8,10 @@ use size::Size;
 
 use crate::{
     get_disk_brand_name,
-    modules::disk::{self, Content, Disk, DiskLayout, MiB, PartitionDef, PartitionSize},
+    modules::disk::{
+        self, Content, Disk, DiskLayout, LayoutError, MiB, PartitionDef, PartitionSize,
+        validate_layouts,
+    },
     ui::{
         partitions::{
             advanced::{disk_group::AdvancedDiskGroup, partition_row::Partition},
@@ -184,54 +187,23 @@ impl SimpleComponent for PartitionModel {
                             gtk::Button {
                                 #[watch]
                                 set_css_classes: if let Some(PartitionSchema::Custom(disks)) = &model.schema {
-                                    let has_root = disks
-                                        .iter()
-                                        .flat_map(|l| l.partitions())
-                                        .any(|p| p.content.as_ref().is_some_and(Content::has_root));
-
-                                    let has_boot = disks
-                                        .iter()
-                                        .flat_map(|l| l.partitions())
-                                        .any(|p| p.content.as_ref().is_some_and(Content::has_boot));
-
-                                    match (has_root, has_boot) {
-                                        (true, true) => &["pill", "success"],
-                                        (true, false) => &["pill", "error"],
-                                        (false, true) => &["pill", "error"],
-                                        (false, false) => &["pill", "error"],
+                                    match validate_layouts(disks) {
+                                        Ok(()) => &["pill", "success"],
+                                        Err(_why) => &["pill", "error"]
                                     }
-                                } else {
-                                    &["pill", "error"]
-                                },
+                                } else {&["pill", "error"]},
                                 set_can_target: false,
                                 gtk::Label {
                                     #[watch]
                                     set_markup: &if let Some(PartitionSchema::Custom(disks)) = &model.schema {
-                                        let has_root = disks
-                                            .iter()
-                                            .flat_map(|l| l.partitions())
-                                            .any(|p| p.content.as_ref().is_some_and(Content::has_root));
-
-                                        let has_boot = disks
-                                            .iter()
-                                            .flat_map(|l| l.partitions())
-                                            .any(|p| p.content.as_ref().is_some_and(Content::has_boot));
-
-                                        match (has_root, has_boot) {
-                                            (true, true) => gettext("Ready to install!"),
-                                            // Translators: Do NOT translate anything between the <tt> tags
-                                            (true, false) => gettext("Missing <tt>/boot</tt> partition"),
-                                            // Translators: Do NOT translate anything between the <tt> tags
-                                            (false, true) => gettext("Missing <tt>/</tt> partition"),
-                                            // Translators: Do NOT translate anything between the <tt> tags
-                                            (false, false) => gettext("Missing <tt>/</tt> and <tt>/boot</tt> partitions"),
+                                        match validate_layouts(disks) {
+                                            Ok(()) => gettext("Ready to install!"),
+                                            Err(LayoutError::MissingMountpoints(mnts)) => {
+                                                gettext("Missing %d partitions").replace("%d", &mnts.join(" "))
+                                            },
+                                            Err(why) => why.to_string()
                                         }
-                                    } else if model.efi {
-                                        // Translators: Do NOT translate anything between the <tt> tags
-                                        gettext("Missing <tt>/</tt> and <tt>/boot</tt> partitions")
-                                    } else {
-                                        gettext("Missing <tt>/</tt> partition")
-                                    }
+                                    } else {gettext("Missing some partition")},
                                 }
                             },
 
