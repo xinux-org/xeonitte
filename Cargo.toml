@@ -17,7 +17,7 @@ vte = { package = "vte4", version = "0.10"}
 gnome-desktop = { package = "gnome-desktop-xinux", version = "0.22" }
 
 tokio = { version = "1.54.1", features = ["full"] }
-tracker = "0.2.2"
+tracker = "0.2.3"
 serde_json = "1.0.150"
 serde = { version = "1.0.228", features = ["derive"] }
 simplelog = "0.12.2"
