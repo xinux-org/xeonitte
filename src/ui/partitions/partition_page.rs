@@ -33,7 +33,7 @@ pub static DISK_LAYOUT_LIST: SharedState<Vec<DiskLayout>> = SharedState::new();
 // Roʻyxatgan olib tashlanadi ishlatilgandi
 // Roʻyxatgan maxsus qoʻshilganida bori yo ishlatilib olib
 // tashlangani qayta qoʻshilmaydi
-pub static MOUNT_POINT_LIST: SharedState<Vec<String>> = SharedState::new();
+pub static MOUNTPOINT_LIST: SharedState<Vec<String>> = SharedState::new();
 
 pub static PARTITION_BROKER: MessageBroker<PartitionMsg> = MessageBroker::new();
 
@@ -332,7 +332,7 @@ impl SimpleComponent for PartitionModel {
             "/srv".to_owned(),
             "/media".to_owned(),
         ];
-        *MOUNT_POINT_LIST.write() = default_mointpoints;
+        *MOUNTPOINT_LIST.write() = default_mointpoints;
 
         sender.input(PartitionMsg::Refresh);
 

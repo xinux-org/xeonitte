@@ -12,7 +12,7 @@ use crate::modules::disk::{
 };
 use crate::ui::list::list_model::{ListItem, ListItemGeneric};
 use crate::ui::partitions::advanced::{ContentUI, LinuxFsUI};
-use crate::ui::partitions::partition_page::MOUNT_POINT_LIST;
+use crate::ui::partitions::partition_page::MOUNTPOINT_LIST;
 
 #[derive(Debug)]
 pub struct AddPartitionDialogModel {
@@ -403,7 +403,7 @@ impl AddPartitionDialogModel {
             ContentUI::Filesystem => Some(gtk::CheckButton::new()),
             ContentUI::Btrfs | ContentUI::Swap => None,
         };
-        for choice in MOUNT_POINT_LIST.read().clone() {
+        for choice in MOUNTPOINT_LIST.read().clone() {
             let item: ListItem = ListItem {
                 title: choice.to_owned(),
                 description: "description".into(),
