@@ -17,7 +17,6 @@ use crate::ui::partitions::partition_page::MOUNTPOINT_LIST;
 #[derive(Debug)]
 pub struct AddPartitionDialogModel {
     pub disk_layout: DiskLayout,
-    pub name: String,
     pub creating_partition: bool,
     pub new_partition_size: size::Size,
     pub size_adjustment_value: f64,
@@ -268,7 +267,6 @@ impl Component for AddPartitionDialogModel {
     ) -> ComponentParts<Self> {
         let mut model = Self {
             disk_layout: init.disk_layout,
-            name: init.name,
             creating_partition: init.creating_partition,
             new_partition_size: init.new_partition_size,
             size_adjustment_value: init.size_adjustment_value,
@@ -386,7 +384,6 @@ impl Component for AddPartitionDialogModel {
             }
             AddPartitionDialogInput::SetVolumeLabelName(name) => {
                 debug!("AddPartitionDialogInput::SetVolumeLabelName: {:?}", name);
-                debug!("init.name: {:?}", self.name);
                 self.is_label_name_valid = !name.is_empty();
                 self.label_name = name;
             }
