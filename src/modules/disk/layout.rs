@@ -1,9 +1,10 @@
+use std::collections::{BTreeMap, HashSet};
+
 use super::{
     fs::Content,
     size::{PartitionSize, Size, SizeUnit},
 };
 use crate::modules::nix::{NixExpr, NixModule, ToNix};
-use std::collections::BTreeMap;
 
 // ── Error ─────────────────────────────────────────────────────────────────────
 
@@ -18,7 +19,20 @@ pub enum LayoutError {
     /// No partition with the given label was found.
     #[error("partition {0:?} not found")]
     PartitionNotFound(String),
+    /// One or more required mountpoints are not provided by any partition.
+    #[error("missing required mountpoints: {}", .0.join(", "))]
+    MissingMountpoints(Vec<String>),
+    /// A partition label is used more than once (forall disks).
+    #[error("partition label {0:?} is already in use")]
+    DuplicateLabel(String),
+    /// A mountpoint is used more than once (forall disks).
+    #[error("mountpoint {0:?} is already in use")]
+    DuplicateMountpoint(String),
 }
+
+/// Mountpoints every layout must provide unless overridden via
+/// [`DiskLayout::required_partitions`].
+pub const DEFAULT_REQUIRED_MOUNTPOINTS: &[&str] = &["/", "/boot"];
 
 // ── SizeOp ───────────────────────────────────────────────────────────────────
 
@@ -73,6 +87,7 @@ pub struct DiskLayout {
     pub total_bytes: u64,
     partitions: Vec<PartitionDef>,
     ops: Vec<SizeOp>,
+    required: Vec<String>,
 }
 
 impl DiskLayout {
@@ -82,7 +97,45 @@ impl DiskLayout {
             total_bytes,
             partitions: vec![],
             ops: vec![],
+            required: DEFAULT_REQUIRED_MOUNTPOINTS
+                .iter()
+                .map(|m| m.to_string())
+                .collect(),
         }
+    }
+
+    // Replace the required mountpoints (default: [`DEFAULT_REQUIRED_MOUNTPOINTS`]).
+    // Pass `&[]` to disable the check e.g `&["/"]
+    pub fn required_partitions(mut self, mountpoints: &[&str]) -> Self {
+        self.required = mountpoints.iter().map(|m| m.to_string()).collect();
+        self
+    }
+
+    // Disable the required-mountpoint check entirely
+    pub fn no_required_partitions(self) -> Self {
+        self.required_partitions(&[])
+    }
+
+    pub fn required_mountpoints(&self) -> &[String] {
+        &self.required
+    }
+
+    // Every mountpoint provided by this layout's partitions.
+    pub fn mountpoints(&self) -> impl Iterator<Item = &str> {
+        self.partitions
+            .iter()
+            .filter_map(|p| p.content.as_ref())
+            .flat_map(Content::mountpoints)
+    }
+
+    pub fn missing_mountpoints(&self) -> Vec<String> {
+        missing(self.required.iter(), self.mountpoints())
+    }
+
+    // Checks label/mountpoint uniqueness
+    pub fn validate(&self) -> Result<(), LayoutError> {
+        check_unique(self.partitions.iter())?;
+        into_result(self.missing_mountpoints())
     }
 
     // ── Space accounting ─────────────────────────────────────────────────────
@@ -107,6 +160,8 @@ impl DiskLayout {
     }
 
     pub fn add_partition(&self, def: PartitionDef) -> Result<Self, LayoutError> {
+        check_unique(self.partitions.iter().chain(std::iter::once(&def)))?;
+
         if self.has_fill() {
             return Err(LayoutError::FillPartitionExists);
         }
@@ -164,9 +219,7 @@ impl DiskLayout {
             .any(|p| p.content.as_ref().is_some_and(Content::has_luks));
 
         let mut module = NixModule::new().set("disko.devices", self.to_nix());
-        if has_luks {
-            module = module.set("boot.initrd.systemd.enable", NixExpr::Bool(true));
-        }
+
         module
     }
 
@@ -213,7 +266,66 @@ impl DiskLayout {
     }
 }
 
-// Multi-disk
+// Validate several disks as one system: labels and mountpoints must be unique across
+// all disks, and each layout's requirements may be satisfied by any disk
+// (e.g. `/` on sda, `/boot` on sdb).
+pub fn validate_layouts(layouts: &[DiskLayout]) -> Result<(), LayoutError> {
+    check_unique(layouts.iter().flat_map(DiskLayout::partitions))?;
+
+    let required = layouts
+        .iter()
+        .flat_map(|l| l.required.clone())
+        .collect::<HashSet<_>>();
+
+    into_result(missing(
+        required.iter(),
+        layouts.iter().flat_map(DiskLayout::mountpoints),
+    ))
+}
+
+// Fails on the first label or mountpoint that appears twice.
+fn check_unique<'a>(partitions: impl Iterator<Item = &'a PartitionDef>) -> Result<(), LayoutError> {
+    let mut labels: HashSet<&str> = HashSet::new();
+    let mut mounts: HashSet<&str> = HashSet::new();
+
+    for p in partitions {
+        if let Some(label) = p.label.as_deref() {
+            labels
+                .insert(label)
+                .then_some(())
+                .ok_or_else(|| LayoutError::DuplicateLabel(label.into()))?;
+        }
+
+        p.content
+            .iter()
+            .flat_map(Content::mountpoints)
+            .try_fold(&mut mounts, |seen, mount| {
+                seen.insert(mount)
+                    .then_some(seen)
+                    .ok_or_else(|| LayoutError::DuplicateMountpoint(mount.to_string()))
+            })?;
+    }
+
+    Ok(())
+}
+
+fn missing<'a>(
+    required: impl Iterator<Item = &'a String>,
+    present: impl Iterator<Item = &'a str>,
+) -> Vec<String> {
+    let present: Vec<&str> = present.collect();
+    required
+        .filter(|m| !present.contains(&m.as_str()))
+        .cloned()
+        .collect()
+}
+
+fn into_result(missing: Vec<String>) -> Result<(), LayoutError> {
+    missing
+        .is_empty()
+        .ok_or(LayoutError::MissingMountpoints(missing))
+}
+
 // Merge multiple layouts (one per physical disk) into a single `NixModule`.
 // Used by the advanced/custom partition path.
 pub fn layouts_to_nix_module(layouts: &[DiskLayout]) -> NixModule {
@@ -247,9 +359,6 @@ pub fn layouts_to_nix_module(layouts: &[DiskLayout]) -> NixModule {
     let devices = NixExpr::Attrs(BTreeMap::from([("disk".into(), NixExpr::Attrs(disks))]));
 
     let mut module = NixModule::new().set("disko.devices", devices);
-    if has_luks {
-        module = module.set("boot.initrd.systemd.enable", NixExpr::Bool(true));
-    }
     module
 }
 
@@ -288,11 +397,15 @@ mod tests {
     const GB: u64 = 1024 * 1024 * 1024;
 
     fn simple_part(label: &str, gib: u64) -> PartitionDef {
+        custom_simple_part(label, "/", gib)
+    }
+
+    fn custom_simple_part(label: &str, mount: &str, gib: u64) -> PartitionDef {
         PartitionDef {
+            type_code: None,
             label: Some(label.into()),
             size: PartitionSize::Gib(Size::new(gib)),
-            type_code: None,
-            content: Some(Content::Filesystem(Fs::linux(LinuxFs::Ext4, "/"))),
+            content: Some(Content::Filesystem(Fs::linux(LinuxFs::Ext4, mount))),
         }
     }
 
@@ -361,13 +474,190 @@ mod tests {
         ));
     }
 
+    fn esp_part() -> PartitionDef {
+        PartitionDef {
+            label: Some("ESP".into()),
+            size: PartitionSize::Gib(Size::new(1)),
+            type_code: None,
+            content: Some(Content::Filesystem(Fs::efi("/boot"))),
+        }
+    }
+
+    #[test]
+    fn default_requires_root_and_boot() {
+        let layout = DiskLayout::new("/dev/sda", 100 * GB);
+        assert_eq!(layout.required_mountpoints(), ["/", "/boot"]);
+        match layout.validate() {
+            Err(LayoutError::MissingMountpoints(m)) => assert_eq!(m, ["/", "/boot"]),
+            other => panic!("unexpected: {other:?}"),
+        }
+
+        let layout = layout.add_partition(simple_part("root", 10)).unwrap();
+        assert_eq!(layout.missing_mountpoints(), ["/boot"]);
+
+        let layout = layout.add_partition(esp_part()).unwrap();
+        assert!(layout.validate().is_ok());
+    }
+
+    #[test]
+    fn required_partitions_override() {
+        let layout = DiskLayout::new("/dev/sda", 100 * GB)
+            .required_partitions(&["/"])
+            .add_partition(simple_part("root", 10))
+            .unwrap();
+        assert!(layout.validate().is_ok());
+
+        let layout = layout.required_partitions(&["/", "/home"]);
+        assert_eq!(layout.missing_mountpoints(), ["/home"]);
+    }
+
+    #[test]
+    fn no_required_partitions_disables_check() {
+        let layout = DiskLayout::new("/dev/sda", 100 * GB).no_required_partitions();
+        assert!(layout.required_mountpoints().is_empty());
+        assert!(layout.validate().is_ok());
+    }
+
+    #[test]
+    fn unique_mountpoint_inside_luks() {
+        let luks_root = PartitionDef {
+            label: Some("luks".into()),
+            size: PartitionSize::remaining(),
+            type_code: None,
+            content: Some(Content::Luks(crate::modules::disk::LuksContent::new(
+                "crypted",
+                None,
+                Content::Filesystem(Fs::linux(LinuxFs::Ext4, "/")),
+            ))),
+        };
+        let layout = DiskLayout::new("/dev/sda", 100 * GB)
+            .add_partition(esp_part())
+            .unwrap()
+            .add_partition(luks_root)
+            .unwrap();
+        assert!(layout.validate().is_ok());
+    }
+
+    #[test]
+    fn validate_across_disks() {
+        let sda = DiskLayout::new("/dev/sda", 100 * GB)
+            .add_partition(simple_part("root", 10))
+            .unwrap();
+        let sdb = DiskLayout::new("/dev/sdb", 100 * GB)
+            .add_partition(esp_part())
+            .unwrap();
+        assert!(sda.validate().is_err());
+        assert!(validate_layouts(&[sda.clone(), sdb]).is_ok());
+        assert!(matches!(
+            validate_layouts(&[sda]),
+            Err(LayoutError::MissingMountpoints(_))
+        ));
+    }
+
+    fn mounted(label: &str, mount: &str) -> PartitionDef {
+        PartitionDef {
+            label: Some(label.into()),
+            size: PartitionSize::Gib(Size::new(1)),
+            type_code: None,
+            content: Some(Content::Filesystem(Fs::linux(LinuxFs::Ext4, mount))),
+        }
+    }
+
+    #[test]
+    fn duplicate_label_on_same_disk_rejected() {
+        let layout = DiskLayout::new("/dev/sda", 100 * GB)
+            .add_partition(mounted("root", "/"))
+            .unwrap();
+        assert!(matches!(
+            layout.add_partition(mounted("root", "/home")),
+            Err(LayoutError::DuplicateLabel(l)) if l == "root"
+        ));
+    }
+
+    #[test]
+    fn duplicate_mountpoint_on_same_disk_rejected() {
+        let layout = DiskLayout::new("/dev/sda", 100 * GB)
+            .add_partition(mounted("root", "/"))
+            .unwrap();
+        assert!(matches!(
+            layout.add_partition(mounted("other", "/")),
+            Err(LayoutError::DuplicateMountpoint(m)) if m == "/"
+        ));
+    }
+
+    #[test]
+    fn duplicate_mountpoint_inside_luks_rejected() {
+        let layout = DiskLayout::new("/dev/sda", 100 * GB)
+            .add_partition(mounted("root", "/"))
+            .unwrap();
+        let luks = PartitionDef {
+            label: Some("luks".into()),
+            size: PartitionSize::Gib(Size::new(1)),
+            type_code: None,
+            content: Some(Content::Luks(crate::modules::disk::LuksContent::new(
+                "crypted",
+                None,
+                Content::Filesystem(Fs::linux(LinuxFs::Ext4, "/")),
+            ))),
+        };
+        assert!(matches!(
+            layout.add_partition(luks),
+            Err(LayoutError::DuplicateMountpoint(_))
+        ));
+    }
+
+    #[test]
+    fn duplicate_label_across_disks_rejected() {
+        let sda = DiskLayout::new("/dev/sda", 100 * GB)
+            .add_partition(esp_part())
+            .unwrap()
+            .add_partition(mounted("root", "/"))
+            .unwrap();
+        let sdb = DiskLayout::new("/dev/sdb", 100 * GB)
+            .add_partition(mounted("root", "/media"))
+            .unwrap();
+        assert!(matches!(
+            validate_layouts(&[sda, sdb]),
+            Err(LayoutError::DuplicateLabel(l)) if l == "root"
+        ));
+    }
+
+    #[test]
+    fn duplicate_mountpoint_across_disks_rejected() {
+        let sda = DiskLayout::new("/dev/sda", 100 * GB)
+            .add_partition(esp_part())
+            .unwrap()
+            .add_partition(mounted("root", "/"))
+            .unwrap();
+        let sdb = DiskLayout::new("/dev/sdb", 100 * GB)
+            .add_partition(mounted("esp2", "/boot"))
+            .unwrap();
+        assert!(matches!(
+            validate_layouts(&[sda, sdb]),
+            Err(LayoutError::DuplicateMountpoint(m)) if m == "/boot"
+        ));
+    }
+
+    #[test]
+    fn unique_across_disks_ok() {
+        let sda = DiskLayout::new("/dev/sda", 100 * GB)
+            .add_partition(esp_part())
+            .unwrap()
+            .add_partition(mounted("root", "/"))
+            .unwrap();
+        let sdb = DiskLayout::new("/dev/sdb", 100 * GB)
+            .add_partition(mounted("media", "/media"))
+            .unwrap();
+        assert!(validate_layouts(&[sda, sdb]).is_ok());
+    }
+
     #[test]
     fn total_used_free_consistent() {
         let total = 100 * GB;
         let layout = DiskLayout::new("/dev/sda", total)
-            .add_partition(simple_part("a", 30))
+            .add_partition(custom_simple_part("a", "/", 30))
             .unwrap()
-            .add_partition(simple_part("b", 20))
+            .add_partition(custom_simple_part("b", "/nix", 20))
             .unwrap();
 
         let used = layout.used_space::<GiB>().value * GB;
