@@ -177,6 +177,21 @@ impl Content {
         matches!(self, Content::Luks(_))
     }
 
+    /// All mountpoints declared in this content tree (LUKS layers and Btrfs subvolumes included).
+    pub fn mountpoints(&self) -> Vec<&str> {
+        match self {
+            Content::Filesystem(fs) => fs.mountpoint.as_deref().into_iter().collect(),
+            Content::Btrfs(b) => b
+                .mountpoint
+                .as_deref()
+                .into_iter()
+                .chain(b.subvolumes.values().filter_map(|s| s.mountpoint.as_deref()))
+                .collect(),
+            Content::Luks(l) => l.content.mountpoints(),
+            Content::Swap(_) | Content::LvmPv { .. } => vec![],
+        }
+    }
+
     pub(super) fn to_nix(&self) -> NixExpr {
         match self {
             Content::Filesystem(fs) => typed_attrs("filesystem", fs),
