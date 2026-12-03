@@ -97,7 +97,6 @@ impl SimpleComponent for WelcomeModel {
     }
 
     fn update(&mut self, msg: Self::Input, sender: ComponentSender<Self>) {
-        self.reset();
         match msg {
             WelcomeMsg::SetSelected(lang) => {
                 info!("Selected language: {:?}", lang);

@@ -37,7 +37,7 @@ stdenv.mkDerivation {
 
   cargoDeps = rustPlatform.fetchCargoVendor {
     src = ../..;
-    hash = "sha256-x+iPovJo5icMqvbz3AkIJQloBbB8mmM9vJmLxdasj/I=";
+    hash = "sha256-aZnRRPvpptSREjaVY2LTi0SpLE2mi8L18RVVDYpxAYk=";
   };
 
   nativeBuildInputs = [

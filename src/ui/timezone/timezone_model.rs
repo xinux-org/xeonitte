@@ -379,7 +379,7 @@ impl SimpleComponent for TimeZoneModel {
             }
             TimeZoneMsg::SetTime(time) => {
                 if time != self.time {
-                    self.set_time(time);
+                    self.time = time;
                     self.timelist.clone().iter_mut().for_each(|(tz, label)| {
                         let timestr = if let Ok(time) = glib::DateTime::now(tz) {
                             time.format("%H:%M")

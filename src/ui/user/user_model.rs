@@ -274,7 +274,6 @@ impl SimpleComponent for UserModel {
     }
 
     fn update(&mut self, msg: Self::Input, sender: ComponentSender<Self>) {
-        self.data.reset();
         match msg {
             UserMsg::CheckSelected => {
                 let valid = self.data.validate().is_ok();
