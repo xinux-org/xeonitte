@@ -14,14 +14,12 @@ use relm4::{
 use std::fs::File;
 use vte::{self, TerminalExt, TerminalExtManual};
 
-#[tracker::track]
 pub struct InstallModel {
     terminal: vte::Terminal,
     progressbar_title: String,
     progressbar: gtk::ProgressBar,
     showterminal: bool,
     installing: bool,
-    #[tracker::no_eq]
     slides: FactoryVecDeque<InstallSlide>,
     locale: Option<String>,
 }
@@ -128,7 +126,6 @@ impl SimpleComponent for InstallModel {
             installing: false,
             slides: FactoryVecDeque::builder().launch_default().detach(),
             locale: None,
-            tracker: 0,
         };
 
         let mut slides_guard = model.slides.guard();
@@ -142,7 +139,6 @@ impl SimpleComponent for InstallModel {
                     SYSCONFDIR, branding, slide.image
                 ),
                 locale: model.locale.clone(),
-                tracker: 0,
             });
         }
 
@@ -181,7 +177,6 @@ impl SimpleComponent for InstallModel {
     }
 
     fn update(&mut self, msg: Self::Input, sender: ComponentSender<Self>) {
-        self.reset();
         match msg {
             InstallMsg::Pulse => {
                 self.progressbar.pulse();
@@ -311,7 +306,7 @@ impl SimpleComponent for InstallModel {
                 self.locale = locale;
                 let mut slides_guard = self.slides.guard();
                 for item in slides_guard.iter_mut() {
-                    item.set_locale(self.locale.clone());
+                    item.locale = self.locale.clone();
                 }
                 slides_guard.drop();
             }
@@ -321,15 +316,10 @@ impl SimpleComponent for InstallModel {
 }
 
 #[derive(Debug)]
-#[tracker::track]
 pub struct InstallSlide {
-    #[tracker::do_not_track]
     pub title: String,
-    #[tracker::do_not_track]
     pub subtitle: String,
-    #[tracker::do_not_track]
     pub image: String,
-    #[tracker::no_eq]
     pub locale: Option<String>,
 }
 #[relm4::factory(pub)]
@@ -350,12 +340,12 @@ impl FactoryComponent for InstallSlide {
             gtk::Label {
                 set_halign: gtk::Align::Center,
                 add_css_class: "title-3",
-                #[track(self.changed(InstallSlide::locale()))]
+                #[watch]
                 set_label: &gettext(&self.title)
             },
             gtk::Label {
                 set_halign: gtk::Align::Center,
-                #[track(self.changed(InstallSlide::locale()))]
+                #[watch]
                 set_label: &gettext(&self.subtitle)
             },
             gtk::Picture {
@@ -369,7 +359,5 @@ impl FactoryComponent for InstallSlide {
     fn init_model(init: Self::Init, _index: &DynamicIndex, _sender: FactorySender<Self>) -> Self {
         init
     }
-    fn update(&mut self, _message: Self::Input, _sender: FactorySender<Self>) {
-        self.reset();
-    }
+    fn update(&mut self, _message: Self::Input, _sender: FactorySender<Self>) {}
 }

@@ -6,14 +6,12 @@ use gettextrs::gettext;
 use log::{info, trace};
 use relm4::*;
 
-#[tracker::track]
 pub struct WelcomeModel {
     showall: bool,
     default_language: String,
     selected: Option<String>,
     selectiongroup: gtk::CheckButton,
     expanders: Vec<adw::ExpanderRow>,
-    #[tracker::no_eq]
     languages_component: Controller<Selector>,
 }
 
@@ -91,7 +89,6 @@ impl SimpleComponent for WelcomeModel {
             selectiongroup: gtk::CheckButton::new(),
             expanders: vec![],
             languages_component,
-            tracker: 0,
         };
 
         let widgets = view_output!();

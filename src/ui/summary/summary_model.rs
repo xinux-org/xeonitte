@@ -7,19 +7,16 @@ use gnome_desktop::{self, XkbInfo, XkbInfoExt};
 use log::debug;
 use relm4::{factory::*, *};
 
-#[tracker::track]
 pub struct SummaryModel {
     languageconfig: Option<String>,
     keyboardconfig: Option<String>,
     timezoneconfig: Option<String>,
-    #[tracker::no_eq]
     partitionconfig: Option<PartitionSchema>,
     userconfig: Option<UserConfig>,
 
     prettylanguage: Option<String>,
     prettykeyboard: Option<String>,
 
-    #[tracker::no_eq]
     partitions: FactoryVecDeque<Partition>,
 
     showhostname: bool,
@@ -207,7 +204,6 @@ impl SimpleComponent for SummaryModel {
             prettykeyboard: None,
             partitions: FactoryVecDeque::builder().launch_default().detach(),
             showhostname: false,
-            tracker: 0,
         };
 
         let custompartitiongroup = model.partitions.widget().clone();
@@ -217,7 +213,6 @@ impl SimpleComponent for SummaryModel {
     }
 
     fn update(&mut self, msg: Self::Input, _sender: ComponentSender<Self>) {
-        self.reset();
         match msg {
             SummaryMsg::SetConfig(
                 languageconfig,

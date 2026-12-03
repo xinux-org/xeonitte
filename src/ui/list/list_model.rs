@@ -4,13 +4,10 @@ use gettextrs::gettext;
 use relm4::{factory::*, *};
 use std::collections::HashMap;
 
-// #[tracker::track]
 pub struct ListModel {
     id: String,
     title: String,
-    // #[tracker::no_eq]
     list: FactoryVecDeque<ListItem>,
-    // #[tracker::no_eq]
     choices: Vec<(String, Choice)>,
     selected: Vec<String>,
     group: Option<gtk::CheckButton>,
@@ -52,7 +49,6 @@ impl SimpleComponent for ListModel {
                     set_margin_all: 20,
                     gtk::Label {
                         add_css_class: "title-1",
-                        // #[track(model.changed(ListModel::locale()))]
                         #[watch]
                         set_label: &gettext(&model.title),
                     },
@@ -61,7 +57,6 @@ impl SimpleComponent for ListModel {
                     gtk::Button {
                         add_css_class: "pill",
                         set_halign: gtk::Align::Center,
-                        // #[track(model.changed(ListModel::locale()))]
                         #[watch]
                         set_label: &gettext("Clear"),
                         #[watch]
@@ -113,7 +108,6 @@ impl SimpleComponent for ListModel {
                 Some(gtk::CheckButton::new())
             },
             locale: None,
-            // tracker: 0,
         };
 
         let mut list_guard = model.list.guard();
@@ -133,7 +127,6 @@ impl SimpleComponent for ListModel {
         ComponentParts { model, widgets }
     }
     fn update(&mut self, msg: Self::Input, sender: ComponentSender<Self>) {
-        // self.reset();
         match msg {
             ListMsg::CheckSelected => {
                 let cangoforward = if self.required {
@@ -172,7 +165,6 @@ impl SimpleComponent for ListModel {
 
 use relm4::{adw, factory::FactoryComponent};
 
-// #[tracker::track]
 #[derive(Debug, Default)]
 pub struct ListItem {
     pub title: String,
@@ -198,10 +190,8 @@ impl FactoryComponent for ListItem {
 
     view! {
         adw::ActionRow {
-            // #[track(self.changed(ListItem::locale()))]
             #[watch]
             set_title: &gettext(&self.title),
-            // #[track(self.changed(ListItem::locale()))]
             #[watch]
             set_subtitle: &gettext(&self.description),
             set_activatable: true,
@@ -225,9 +215,7 @@ impl FactoryComponent for ListItem {
     fn init_model(parent: Self::Init, _index: &DynamicIndex, _sender: FactorySender<Self>) -> Self {
         parent
     }
-    fn update(&mut self, _message: Self::Input, _sender: FactorySender<Self>) {
-        // self.reset();
-    }
+    fn update(&mut self, _message: Self::Input, _sender: FactorySender<Self>) {}
 }
 
 // =========================================================

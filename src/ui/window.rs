@@ -29,52 +29,35 @@ use log::{debug, error, info, trace, warn};
 use relm4::{gtk, *};
 use std::{collections::HashMap, convert::identity, process::Command, thread, time};
 
-#[tracker::track]
 pub struct AppModel {
     config: Flow,
     stack_page: StackPage,
-    #[tracker::no_eq]
     welcome: Controller<WelcomeModel>,
-    #[tracker::no_eq]
     keyboard: Controller<KeyboardModel>,
-    #[tracker::no_eq]
     timezone: Controller<TimeZoneModel>,
-    #[tracker::no_eq]
     install_mode: Controller<InstallModeModel>,
-    #[tracker::no_eq]
     partition: Controller<PartitionModel>,
-    #[tracker::no_eq]
     user: Controller<UserModel>,
-    #[tracker::no_eq]
     summary: Controller<SummaryModel>,
-    #[tracker::no_eq]
     install: Controller<InstallModel>,
-    #[tracker::no_eq]
     list: HashMap<String, Controller<ListModel>>,
-    #[tracker::no_eq]
     listconfig: HashMap<String, HashMap<String, Choice>>,
-    #[tracker::no_eq]
     error: Controller<ErrorModel>,
-    #[tracker::no_eq]
     quitdialog: Controller<QuitDialogModel>,
 
     can_go_back: bool,
     can_go_forward: bool,
     carousel: adw::Carousel,
-    #[tracker::no_eq]
     carouselpages: Vec<Step>,
     current_page: u32,
 
     languageconfig: Option<String>,
     keyboardconfig: Option<String>,
     timezoneconfig: Option<String>,
-    #[tracker::no_eq]
     partitionconfig: Option<PartitionSchema>,
-    #[tracker::no_eq]
     disko_config: NixModule,
     userconfig: Option<UserConfig>,
 
-    #[tracker::no_eq]
     installworker: WorkerController<InstallAsyncModel>,
 }
 
@@ -471,7 +454,6 @@ impl Component for AppModel {
             partitionconfig: None,
             userconfig: None,
             disko_config: NixModule::new(),
-            tracker: 0,
         };
 
         let main_carousel = &model.carousel;
@@ -486,7 +468,6 @@ impl Component for AppModel {
     }
 
     fn update(&mut self, msg: Self::Input, sender: ComponentSender<Self>, _root: &Self::Root) {
-        self.reset();
         match msg {
             AppMsg::QuitDialog => {
                 self.quitdialog

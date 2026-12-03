@@ -5,7 +5,6 @@ use relm4::adw::{self, prelude::*};
 use relm4::*;
 use struct_patch::Patch;
 
-#[tracker::track]
 #[derive(PartialEq, Eq, PartialOrd, Ord, Validate, Default, Debug, Clone, Patch)]
 #[patch(attribute(derive(Debug, Default, Clone)))]
 #[garde(allow_unvalidated)]
@@ -34,7 +33,6 @@ pub struct UserData {
     pub same_password: bool,
 }
 
-#[tracker::track]
 pub struct UserModel {
     username_row: adw::EntryRow,
     confirm_password_row: adw::PasswordEntryRow,
@@ -43,7 +41,6 @@ pub struct UserModel {
     showhostname: bool,
     showrootpassword: bool,
     data: UserData,
-    #[no_eq]
     validation: Option<Report>,
     dirty: bool,
 }
@@ -265,7 +262,6 @@ impl SimpleComponent for UserModel {
                 ..Default::default()
             },
             validation: None,
-            tracker: 0,
             dirty: true,
         };
         let username_row = &model.username_row;
@@ -278,7 +274,6 @@ impl SimpleComponent for UserModel {
     }
 
     fn update(&mut self, msg: Self::Input, sender: ComponentSender<Self>) {
-        self.reset();
         self.data.reset();
         match msg {
             UserMsg::CheckSelected => {

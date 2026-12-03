@@ -9,7 +9,6 @@ use relm4::gtk::glib::{self, TimeZone};
 use relm4::*;
 use std::{collections::HashMap, process::Command};
 
-#[tracker::track]
 #[derive(Debug)]
 pub struct TimeZoneModel {
     timezones: Vec<(String, Vec<(String, TimeZone)>)>,
@@ -179,7 +178,6 @@ impl SimpleComponent for TimeZoneModel {
             expanders: vec![],
             time: String::default(),
             timelist: HashMap::new(),
-            tracker: 0,
         };
 
         let asyncsender = sender.clone();
@@ -350,7 +348,6 @@ impl SimpleComponent for TimeZoneModel {
     }
 
     fn update(&mut self, msg: Self::Input, sender: ComponentSender<Self>) {
-        self.reset();
         match msg {
             TimeZoneMsg::SetSelected(layout) => {
                 if layout.is_some() {
