@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use gettextrs::gettext;
 use log::debug;
 use relm4::factory::FactoryVecDeque;
@@ -5,7 +7,8 @@ use relm4::{Component, ComponentParts, ComponentSender, gtk};
 use relm4::{adw::prelude::*, *};
 
 use crate::modules::disk::{
-    BtrfsContent, Content, DiskLayout, Fs, MiB, PartitionDef, PartitionSize, Size, SwapContent,
+    BtrfsContent, BtrfsSubvolume, Content, DiskLayout, Fs, MiB, PartitionDef, PartitionSize, Size,
+    SwapContent,
 };
 use crate::ui::list::list_model::{ListItem, ListItemGeneric};
 use crate::ui::partitions::advanced::{ContentUI, LinuxFsUI};
@@ -340,11 +343,28 @@ impl Component for AddPartitionDialogModel {
                         .into();
                     }
                     LinuxFsUI::Btrfs => {
+                        let mut subvolumes: BTreeMap<String, BtrfsSubvolume> = BTreeMap::new();
+
+                        for v in &self.mountpoint_list {
+                            subvolumes.insert(
+                                v.into(),
+                                BtrfsSubvolume {
+                                    mountpoint: Some(v.into()),
+                                    mount_options: vec!["noatime".into()],
+                                },
+                            );
+                        }
+
                         self.partition_disko = PartitionDef {
                             label: Some(self.label_name.clone()),
                             size: PartitionSize::Gib(Size::new(2)),
                             type_code: None,
-                            content: Some(Content::Btrfs(BtrfsContent::default())),
+                            content: Some(Content::Btrfs(BtrfsContent {
+                                extra_args: vec!["-f".into()],
+                                mountpoint: None,
+                                mount_options: vec![],
+                                subvolumes,
+                            })),
                         }
                         .into();
                     }
