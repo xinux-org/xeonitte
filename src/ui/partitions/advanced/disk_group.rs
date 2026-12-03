@@ -23,6 +23,7 @@ pub const FILESYSTEM_LIST_CHOICES: &[LinuxFs] = &[LinuxFs::Exfat, LinuxFs::Btrfs
 
 #[derive(Debug)]
 pub struct AdvancedDiskGroup {
+    // Create layout if user adds partition. Othervise no usecase of disk without partitions factory
     pub disk_layout: DiskLayout,
     pub name: String,
     pub brand_name: Option<String>,
@@ -293,7 +294,6 @@ impl AdvancedDiskGroup {
     ) -> Controller<AddPartitionDialogModel> {
         let mut dialog_model = AddPartitionDialogModel {
             disk_layout: self.disk_layout.clone(),
-            name: self.name.clone(),
             creating_partition: self.creating_partition,
             new_partition_size: self.new_partition_size,
             size_adjustment_value: self.disk_layout.free_space::<MiB>().to_bytes() as f64,
