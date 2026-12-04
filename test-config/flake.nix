@@ -7,11 +7,16 @@
     };
   };
 
-  outputs = { self, nixpkgs, disko }:
+  outputs =
+    {
+      self,
+      nixpkgs,
+      disko,
+    }:
     let
       pkgs = nixpkgs.legacyPackages.x86_64-linux;
       diskoLib = pkgs.callPackage "${disko}/lib" {
-        makeTest   = import (pkgs.path + "/nixos/tests/make-test-python.nix");
+        makeTest = import (pkgs.path + "/nixos/tests/make-test-python.nix");
         eval-config = import (pkgs.path + "/nixos/lib/eval-config.nix");
       };
     in

@@ -1,47 +1,47 @@
 {
   disko.devices = {
-      disk = {
-        ata-Samsung_990_EVO_500GB_MAIN = {
-          content = {
-            partitions = {
-              ESP = {
-                content = {
-                  format = "vfat";
-                  mountOptions = [
-                    "umask=0077"
-                  ];
-                  mountpoint = "/boot";
-                  type = "filesystem";
-                };
-                label = "ESP";
-                size = "2G";
-                type = "EF00";
+    disk = {
+      ata-Samsung_990_EVO_500GB_MAIN = {
+        content = {
+          partitions = {
+            ESP = {
+              content = {
+                format = "vfat";
+                mountOptions = [
+                  "umask=0077"
+                ];
+                mountpoint = "/boot";
+                type = "filesystem";
               };
-              root = {
-                content = {
-                  format = "ext4";
-                  mountpoint = "/";
-                  type = "filesystem";
-                };
-                label = "root";
-                size = "100%";
-                type = "8300";
-              };
-              swap = {
-                content = {
-                  randomEncryption = true;
-                  type = "swap";
-                };
-                label = "swap";
-                size = "4G";
-                type = "8200";
-              };
+              label = "ESP";
+              size = "2G";
+              type = "EF00";
             };
-            type = "gpt";
+            root = {
+              content = {
+                format = "ext4";
+                mountpoint = "/";
+                type = "filesystem";
+              };
+              label = "root";
+              size = "100%";
+              type = "8300";
+            };
+            swap = {
+              content = {
+                randomEncryption = true;
+                type = "swap";
+              };
+              label = "swap";
+              size = "4G";
+              type = "8200";
+            };
           };
-          device = "/dev/disk/by-id/ata-Samsung_990_EVO_500GB_MAIN";
-          type = "disk";
+          type = "gpt";
         };
+        device = "/dev/disk/by-id/ata-Samsung_990_EVO_500GB_MAIN";
+        type = "disk";
       };
     };
+  };
 }
