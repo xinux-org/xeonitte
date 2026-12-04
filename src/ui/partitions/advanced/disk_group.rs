@@ -226,12 +226,6 @@ impl FactoryComponent for AdvancedDiskGroup {
             }
             AdvancedDiskGroupMsg::NoOperation => {}
             AdvancedDiskGroupMsg::AddPartition(partition_def) => {
-                // debug!(
-                //     "AAAAAAAAAAAAAAAAAA {:#?}",
-                //     self.disk_layout.to_nix_module().render()
-                // );
-
-                // debug!("Partiiton added {:#?}", partition_def);
                 self.partitions.guard().push_back(Partition {
                     is_swap: false,
                     is_boot: false,
@@ -259,7 +253,7 @@ impl FactoryComponent for AdvancedDiskGroup {
                     .unwrap();
 
                 self.partitions.guard().remove(index);
-                self.disk_layout.remove_partition(&label);
+                self.disk_layout = self.disk_layout.remove_partition(&label).unwrap();
 
                 sender.output(AdvancedDiskGroupOut::DeleteDisk(self.disk_layout.clone()));
             }

@@ -1,17 +1,14 @@
-use std::{collections::HashMap, convert::identity};
+use std::convert::identity;
 
 use gettextrs::gettext;
-use log::{debug, info, trace};
-use relm4::{MessageBroker, SharedState, adw::prelude::*, factory::*, prelude::*};
+use log::{debug, trace};
+use relm4::{MessageBroker, SharedState, adw::prelude::*, prelude::*};
 use serde::Serialize;
 use size::Size;
 
 use crate::{
     get_disk_brand_name,
-    modules::disk::{
-        self, Content, Disk, DiskLayout, LayoutError, MiB, PartitionDef, PartitionSize,
-        validate_layouts,
-    },
+    modules::disk::{Disk, DiskLayout, LayoutError, validate_layouts},
     ui::{
         partitions::{
             advanced::{
@@ -48,7 +45,7 @@ pub struct PartitionModel {
     advanced_disk_factory: FactoryVecDeque<AdvancedDiskGroup>,
     method: PartitionMethod,
     diskgroupbtn: gtk::CheckButton,
-    schema: Option<PartitionSchema>,
+    schema: PartitionSchema,
     efi: bool,
     encryption_enabled: bool,
     luks_password: Controller<LuksPasswordComponent>,
@@ -79,7 +76,7 @@ pub enum PartitionMethod {
     Advanced,
 }
 
-#[derive(Serialize, Debug, Clone)]
+#[derive(Serialize, Debug, Clone, Default)]
 pub struct FullDiskOptions {
     // usb-JMicron_XXXXXX
     pub disk_id: String,
@@ -87,14 +84,6 @@ pub struct FullDiskOptions {
     pub disk_name: String,
     pub encryption: bool,
     pub hibernation: bool,
-    pub passphrase: Option<String>,
-    pub disk_size: u64,
-}
-
-#[derive(Serialize, Debug, Clone)]
-pub struct CustomOptions {
-    pub partitions: HashMap<String, CustomPartition>,
-    pub encryption: bool,
     pub passphrase: Option<String>,
     pub disk_size: u64,
 }
@@ -192,7 +181,7 @@ impl SimpleComponent for PartitionModel {
 
                             gtk::Button {
                                 #[watch]
-                                set_css_classes: if let Some(PartitionSchema::Custom(disks)) = &model.schema {
+                                set_css_classes: if let PartitionSchema::Custom(disks) = &model.schema {
                                     match validate_layouts(disks) {
                                         Ok(()) => &["pill", "success"],
                                         Err(_why) => &["pill", "error"]
@@ -201,7 +190,7 @@ impl SimpleComponent for PartitionModel {
                                 set_can_target: false,
                                 gtk::Label {
                                     #[watch]
-                                    set_markup: &if let Some(PartitionSchema::Custom(disks)) = &model.schema {
+                                    set_markup: &if let PartitionSchema::Custom(disks) = &model.schema {
                                         match validate_layouts(disks) {
                                             Ok(()) => gettext("Ready to install!"),
                                             Err(LayoutError::MissingMountpoints(mnts)) => {
@@ -296,7 +285,7 @@ impl SimpleComponent for PartitionModel {
             advanced_disk_factory,
             method: PartitionMethod::Basic,
             diskgroupbtn: gtk::CheckButton::new(),
-            schema: None,
+            schema: PartitionSchema::FullDisk(FullDiskOptions::default()),
             efi: distinst_disks::Bootloader::detect() == distinst_disks::Bootloader::Efi,
             luks_password: luks_model,
             hibernation: hibernation_model,
@@ -349,7 +338,7 @@ impl SimpleComponent for PartitionModel {
                     PartitionMethod::Advanced => sender.input(PartitionMsg::RefreshAdvanced),
                 }
 
-                self.schema = None;
+                // self.schema = None;
                 self.encryption_enabled = self.method == PartitionMethod::Basic;
 
                 sender.output_sender().emit(AppMsg::SetCanGoForward(false));
@@ -391,19 +380,26 @@ impl SimpleComponent for PartitionModel {
                 advansed_partition_groups_guard.drop();
             }
             PartitionMsg::SetMethod(method) => {
+                self.schema = match method {
+                    PartitionMethod::Basic => PartitionSchema::FullDisk(FullDiskOptions::default()),
+                    PartitionMethod::Advanced => PartitionSchema::Custom(vec![]),
+                };
                 self.method = method;
+
+                // TODO: needs refactor PartitionMsg::SetMethod in another branch
                 self.luks_password.emit(LuksPasswordMsg::SetAdvanced(
                     self.method == PartitionMethod::Advanced,
                 ));
-                self.schema = None;
                 self.encryption_enabled = false;
+
                 self.diskgroupbtn.set_active(true);
+
                 let _ = sender.output(AppMsg::SetCanGoForward(false));
                 sender.input(PartitionMsg::Refresh);
             }
             PartitionMsg::SetFullDisk(disk_name, disk_id, size) => {
                 trace!("SetFullDisk: {}", disk_name);
-                self.schema = Some(PartitionSchema::FullDisk(FullDiskOptions {
+                self.schema = PartitionSchema::FullDisk(FullDiskOptions {
                     disk_id,
                     disk_name,
                     disk_size: size,
@@ -412,31 +408,31 @@ impl SimpleComponent for PartitionModel {
                     passphrase: (self.luks_password.model().encryption_enabled
                         && !self.luks_password.model().passphrase.is_empty())
                     .then_some(self.luks_password.model().passphrase.clone()),
-                }));
+                });
                 sender.input(PartitionMsg::CheckSelected);
                 trace!("Schema: {:?}", self.schema);
             }
             PartitionMsg::SetEncryption => {
                 match &mut self.schema {
-                    Some(PartitionSchema::FullDisk(opts)) => {
+                    PartitionSchema::FullDisk(opts) => {
                         opts.encryption = self.luks_password.model().encryption_enabled;
                         opts.passphrase = (self.luks_password.model().encryption_enabled
                             && !self.luks_password.model().passphrase.is_empty())
                         .then_some(self.luks_password.model().passphrase.clone());
                     }
-                    Some(PartitionSchema::Custom(_)) | None => {}
+                    PartitionSchema::Custom(_) => {}
                 }
                 sender.input(PartitionMsg::CheckSelected);
             }
             PartitionMsg::SetPassphrase => {
                 trace!("SetPassphrase");
                 match &mut self.schema {
-                    Some(PartitionSchema::FullDisk(opts)) => {
+                    PartitionSchema::FullDisk(opts) => {
                         opts.passphrase = (self.luks_password.model().encryption_enabled
                             && !self.luks_password.model().passphrase.is_empty())
                         .then_some(self.luks_password.model().passphrase.clone());
                     }
-                    Some(PartitionSchema::Custom(_)) | None => {}
+                    PartitionSchema::Custom(_) => {}
                 }
                 sender.input(PartitionMsg::CheckSelected);
             }
@@ -457,40 +453,45 @@ impl SimpleComponent for PartitionModel {
                             == self.luks_password.model().passphrase_confirm);
 
                 match &self.schema {
-                    Some(PartitionSchema::FullDisk(_)) => {
+                    PartitionSchema::FullDisk(_) => {
                         let _ = sender.output(AppMsg::SetCanGoForward(password_valid));
                         if password_valid {
-                            let _ = sender.output(AppMsg::SetPartitionConfig(self.schema.clone()));
+                            let _ = sender
+                                .output(AppMsg::SetPartitionConfig(self.schema.clone().into()));
                         }
                     }
-                    Some(PartitionSchema::Custom(_)) | None => {
+                    PartitionSchema::Custom(_) => {
                         let _ = sender.output(AppMsg::SetCanGoForward(false));
                     }
                 }
             }
             PartitionMsg::AddDisk(disk_layout) => {
-                if let Some(PartitionSchema::Custom(disks)) = &self.schema {
+                if let PartitionSchema::Custom(disks) = &self.schema.clone() {
+                    // At start and every refresh disk schemas will be empty.
+                    // When partition added it gives whole disk_layout from factory
+                    // Replace old disks when new partition added
                     let mut disks_new = disks.clone();
-                    for d in disks_new.iter_mut() {
-                        if d.device == disk_layout.device {
-                            *d = disk_layout.clone();
-                        }
-                    }
+                    disks_new.retain(|d| d.device.ne(&disk_layout.device));
+                    disks_new.push(disk_layout);
 
-                    // Update schema list
-                    debug!("PartitionMsg::AddDisk: {:?}", disks_new);
-                    println!("PartitionMsg::AddDisk: {:?}", disks_new);
-                    self.schema = Some(PartitionSchema::Custom(disks_new));
+                    self.schema = PartitionSchema::Custom(disks_new);
                 }
+                debug!("Current schema: {:#?}", self.schema);
             }
             PartitionMsg::DeleteDisk(disk_layout) => {
-                if let Some(PartitionSchema::Custom(disks)) = &self.schema {
+                if let PartitionSchema::Custom(disks) = &self.schema {
                     let mut disks_new = disks.clone();
                     disks_new.retain(|d| d.device.ne(&disk_layout.device));
 
+                    // Every partition delete action we have to update new disk layout.
+                    // if no mountpoints left on disk then do not add it againu
+                    if !disk_layout.mountpoints().collect::<Vec<&str>>().is_empty() {
+                        disks_new.push(disk_layout);
+                    }
+
                     // Update schema list
-                    debug!("PartitionMsg::DeleteDisk: {:?}", disks_new);
-                    self.schema = Some(PartitionSchema::Custom(disks_new));
+                    debug!("PartitionMsg::DeleteDisk: {:#?}", disks_new);
+                    self.schema = PartitionSchema::Custom(disks_new);
                 }
             }
         }
