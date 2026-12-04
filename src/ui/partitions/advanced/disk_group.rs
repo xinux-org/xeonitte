@@ -3,7 +3,7 @@ use crate::ui::list::list_model::ListItemMsgGeneric;
 use crate::ui::partitions::advanced::LinuxFsUI;
 use crate::ui::partitions::advanced::add_partition_dialog::AddPartitionDialogOutput;
 use crate::{
-    modules::disk::{DiskLayout, LinuxFs, MiB, PartitionDef},
+    modules::disk::{DiskLayout, MiB, PartitionDef},
     ui::{
         list::list_model::ListItemMsg,
         partitions::advanced::{
@@ -36,21 +36,20 @@ pub struct AdvancedDiskGroup {
 #[derive(Debug)]
 pub enum AdvancedDiskGroupMsg {
     AddPartitionDialog,
-    Delete(String),
     FileSystemSelect(LinuxFsUI),
     FileSystemDeSelect,
-    // SetSizeType(SizeType),
     // Validate,
     NoOperation,
     MountpointSelect(String),
     MountpointDeSelect(String),
+    DeletePartition(String),
     AddPartition(PartitionDef),
 }
 
 #[derive(Debug)]
 pub enum AdvancedDiskGroupOut {
-    ApplyOut(PartitionDef),
-    Delete(String),
+    AddDisk(DiskLayout),
+    DeleteDisk(DiskLayout),
 }
 
 #[relm4::factory(pub)]
@@ -161,30 +160,11 @@ impl FactoryComponent for AdvancedDiskGroup {
         //     system_packages: state.installed_system_packages.clone(),
         //     user_packages: state.installed_user_packages.clone(),
         // });
-        let mut partitions = FactoryVecDeque::builder()
+        let partitions = FactoryVecDeque::builder()
             .launch(gtk::ListBox::default())
             .forward(sender.input_sender(), |output| match output {
-                PartitionOut::Delete(name) => AdvancedDiskGroupMsg::Delete(name),
+                PartitionOut::Delete(label) => AdvancedDiskGroupMsg::DeletePartition(label),
             });
-
-        let _ = disk
-            .partitions
-            .iter()
-            .map(|partition| {
-                let p = Partition {
-                    is_swap: false,
-                    is_boot: false,
-                    is_full: false,
-                    partition_disko: PartitionDef {
-                        label: partition.partition_disko.label.clone(),
-                        size: partition.partition_disko.size.clone(),
-                        type_code: None,
-                        content: None,
-                    },
-                };
-                partitions.guard().push_back(p);
-            })
-            .collect::<Vec<_>>();
 
         Self {
             name: disk.name,
@@ -217,24 +197,6 @@ impl FactoryComponent for AdvancedDiskGroup {
         sender: FactorySender<Self>,
     ) {
         match message {
-            AdvancedDiskGroupMsg::Delete(name) => {
-                let (index, _partition) = self
-                    .partitions
-                    .iter()
-                    .enumerate()
-                    .find(|(_, partition)| {
-                        partition
-                            .partition_disko
-                            .label
-                            .as_deref()
-                            .map(|label| label == name)
-                            .unwrap_or_default()
-                    })
-                    .unwrap();
-
-                self.partitions.guard().remove(index);
-                // let a = self.partitions.iter().cloned().collect::<Vec<Partition>>();
-            }
             AdvancedDiskGroupMsg::AddPartitionDialog => {
                 self.add_partition_dialog = Some(Self::init_dialog(self, &sender));
 
@@ -264,21 +226,42 @@ impl FactoryComponent for AdvancedDiskGroup {
             }
             AdvancedDiskGroupMsg::NoOperation => {}
             AdvancedDiskGroupMsg::AddPartition(partition_def) => {
-                // self.disk_layout = self
-                //     .disk_layout
-                //     .add_partition(partition_def.clone())
-                //     .unwrap();
                 // debug!(
                 //     "AAAAAAAAAAAAAAAAAA {:#?}",
                 //     self.disk_layout.to_nix_module().render()
                 // );
-                debug!("Partiiton added {:#?}", partition_def);
+
+                // debug!("Partiiton added {:#?}", partition_def);
                 self.partitions.guard().push_back(Partition {
                     is_swap: false,
                     is_boot: false,
                     is_full: false,
-                    partition_disko: partition_def,
+                    partition_disko: partition_def.clone(),
                 });
+                // TODO: display into UI about failed attempt
+                self.disk_layout = self.disk_layout.add_partition(partition_def).unwrap();
+
+                sender.output(AdvancedDiskGroupOut::AddDisk(self.disk_layout.clone()));
+            }
+            AdvancedDiskGroupMsg::DeletePartition(label) => {
+                let (index, _partition) = self
+                    .partitions
+                    .iter()
+                    .enumerate()
+                    .find(|(_, partition)| {
+                        partition
+                            .partition_disko
+                            .label
+                            .as_deref()
+                            .map(|l| l == label)
+                            .unwrap_or_default()
+                    })
+                    .unwrap();
+
+                self.partitions.guard().remove(index);
+                self.disk_layout.remove_partition(&label);
+
+                sender.output(AdvancedDiskGroupOut::DeleteDisk(self.disk_layout.clone()));
             }
         }
         self.update_view(widgets, sender);

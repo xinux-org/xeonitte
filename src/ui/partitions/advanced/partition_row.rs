@@ -109,11 +109,11 @@ impl FactoryComponent for Partition {
             PartitionRowMsg::SetBoot(status) => {
                 self.is_boot = status;
             }
-            PartitionRowMsg::Delete => _sender
-                .output(PartitionOut::Delete(
+            PartitionRowMsg::Delete => {
+                _sender.output(PartitionOut::Delete(
                     self.partition_disko.label.clone().unwrap(),
-                ))
-                .unwrap(),
+                ));
+            }
         }
     }
 }

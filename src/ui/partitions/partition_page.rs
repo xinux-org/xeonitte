@@ -14,7 +14,10 @@ use crate::{
     },
     ui::{
         partitions::{
-            advanced::{disk_group::AdvancedDiskGroup, partition_row::Partition},
+            advanced::{
+                disk_group::{self, AdvancedDiskGroup},
+                partition_row::Partition,
+            },
             basic::whole_disk::WholeDisk,
             hibernation::Hibernation,
             luks_password::{LuksPasswordComponent, LuksPasswordMsg},
@@ -65,6 +68,9 @@ pub enum PartitionMsg {
     Refresh,
     RefreshBasic,
     RefreshAdvanced,
+    // Advanced page only
+    AddDisk(DiskLayout),
+    DeleteDisk(DiskLayout),
 }
 
 #[derive(Debug, PartialEq, Eq, Clone)]
@@ -279,7 +285,10 @@ impl SimpleComponent for PartitionModel {
 
         let advanced_disk_factory = FactoryVecDeque::builder()
             .launch(gtk::Box::new(gtk::Orientation::Vertical, 20))
-            .detach();
+            .forward(sender.input_sender(), |m| match m {
+                disk_group::AdvancedDiskGroupOut::AddDisk(d) => PartitionMsg::AddDisk(d),
+                disk_group::AdvancedDiskGroupOut::DeleteDisk(d) => PartitionMsg::DeleteDisk(d),
+            });
 
         let model = PartitionModel {
             disks_list: vec![],
@@ -457,6 +466,31 @@ impl SimpleComponent for PartitionModel {
                     Some(PartitionSchema::Custom(_)) | None => {
                         let _ = sender.output(AppMsg::SetCanGoForward(false));
                     }
+                }
+            }
+            PartitionMsg::AddDisk(disk_layout) => {
+                if let Some(PartitionSchema::Custom(disks)) = &self.schema {
+                    let mut disks_new = disks.clone();
+                    for d in disks_new.iter_mut() {
+                        if d.device == disk_layout.device {
+                            *d = disk_layout.clone();
+                        }
+                    }
+
+                    // Update schema list
+                    debug!("PartitionMsg::AddDisk: {:?}", disks_new);
+                    println!("PartitionMsg::AddDisk: {:?}", disks_new);
+                    self.schema = Some(PartitionSchema::Custom(disks_new));
+                }
+            }
+            PartitionMsg::DeleteDisk(disk_layout) => {
+                if let Some(PartitionSchema::Custom(disks)) = &self.schema {
+                    let mut disks_new = disks.clone();
+                    disks_new.retain(|d| d.device.ne(&disk_layout.device));
+
+                    // Update schema list
+                    debug!("PartitionMsg::DeleteDisk: {:?}", disks_new);
+                    self.schema = Some(PartitionSchema::Custom(disks_new));
                 }
             }
         }
