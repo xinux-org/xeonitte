@@ -37,10 +37,10 @@ stdenv.mkDerivation {
   pname = "xeonitte";
   version = "0.1.0";
 
-  src = [ ../.. ];
+  src = [ ../. ];
 
   cargoDeps = rustPlatform.fetchCargoVendor {
-    src = ../..;
+    src = ../.;
     hash = "sha256-k1vrhuwjxSOWDcqG/mDh5k50O0Cb0MS9HYRdOBRZCR8=";
   };
 
