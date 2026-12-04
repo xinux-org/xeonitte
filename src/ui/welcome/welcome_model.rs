@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use crate::ui::welcome::selector::{Selector, SelectorInit, SelectorRowOutput};
 use crate::utils::language::{Locale, LocaleUtf};
 use crate::{ui::window::AppMsg, utils::language::get_languages};
@@ -62,17 +64,17 @@ impl SimpleComponent for WelcomeModel {
         let mut languages: Vec<Locale> = get_languages();
         languages.sort_by(|a, b| a.name.cmp(&b.name));
 
-        let (default_index, formatted_languages) =
+        let (default_key, formatted_languages) =
             WelcomeModel::format_languages(default_language.clone().into(), languages.clone());
 
         let languages_component = Selector::builder()
             .launch(SelectorInit {
-                default: default_index,
+                default: default_key,
                 list: formatted_languages.clone(),
             })
             .forward(sender.input_sender(), move |msg| match msg {
-                SelectorRowOutput::Select(index) => {
-                    let selected = formatted_languages.get(index).and_then(|selected_title| {
+                SelectorRowOutput::Select(key) => {
+                    let selected = formatted_languages.get(&key).and_then(|selected_title| {
                         languages.iter().find_map(|locale| {
                             locale
                                 .variants
@@ -134,7 +136,7 @@ impl WelcomeModel {
     pub fn format_languages(
         default_utf_code: Option<String>,
         languages: Vec<Locale>,
-    ) -> (Option<usize>, Vec<String>) {
+    ) -> (Option<String>, HashMap<String, String>) {
         // List of 6 popular languages
         let default_langs_codes = ["uz_UZ.UTF-8", "en_US.UTF-8", "ru_RU.UTF-8"].map(String::from);
 
@@ -162,18 +164,24 @@ impl WelcomeModel {
                     .is_empty()
             })
             .collect();
-
+        // make default langs appear first, others last
         mutable_languages.append(&mut without_default_langs);
 
         let variants = mutable_languages
             .iter()
             .flat_map(|locale| locale.variants.clone());
 
-        let titles: Vec<String> = variants.clone().map(|utf| utf.title).collect();
+        // let titles: Vec<String> = variants.clone().map(|utf| utf.title).collect();
+        let titles_map: HashMap<String, String> =
+            variants.clone().map(|utf| (utf.code, utf.title)).collect();
 
-        let default_index =
-            default_utf_code.and_then(|code| variants.clone().position(|utf| utf.code == code));
+        let default_index = default_utf_code.and_then(|code| {
+            variants
+                .clone()
+                .find(|utf| code == utf.code)
+                .map(|utf| utf.code)
+        });
 
-        (default_index, titles)
+        (default_index, titles_map)
     }
 }

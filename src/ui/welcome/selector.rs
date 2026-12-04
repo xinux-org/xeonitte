@@ -1,18 +1,20 @@
 use relm4::factory::{DynamicIndex, FactoryComponent, FactorySender, FactoryVecDeque};
 use relm4::{ComponentParts, ComponentSender, SimpleComponent};
 use relm4::{adw, adw::prelude::*, gtk};
+use std::collections::HashMap;
 use std::convert::identity;
 
 #[derive(Debug)]
 pub struct SelectorRow {
     is_default: bool,
-    content: String,
+    key: String,
+    value: String,
     group: gtk::ToggleButton,
 }
 
 #[derive(Debug)]
 pub enum SelectorRowOutput {
-    Select(usize),
+    Select(String),
 }
 
 #[relm4::factory(pub)]
@@ -32,16 +34,16 @@ impl FactoryComponent for SelectorRow {
             add_css_class: "selector-row",
             remove_css_class: "toggle",
 
-            connect_toggled[sender, index] => move |button| {
+            connect_toggled[sender, key = self.key.clone()] => move |button| {
                 if button.is_active() {
-                    sender.output(SelectorRowOutput::Select(index.current_index()));
+                    sender.output(SelectorRowOutput::Select(key.clone()));
                 }
             },
 
             #[name(label)]
             gtk::Label {
                 #[watch]
-                set_label: &self.content,
+                set_label: &self.value,
                 set_halign: gtk::Align::Start,
             },
         }
@@ -58,8 +60,8 @@ pub struct Selector {
 }
 
 pub struct SelectorInit {
-    pub default: Option<usize>,
-    pub list: Vec<String>,
+    pub default: Option<String>,
+    pub list: HashMap<String, String>,
 }
 
 #[relm4::component(pub)]
@@ -97,11 +99,15 @@ impl SimpleComponent for Selector {
 
         // add rows to the selector component's factory
         let group = gtk::ToggleButton::new();
-        init.list.iter().enumerate().for_each(|(index, row)| {
+        init.list.into_iter().for_each(|(key, value)| {
             rows.guard().push_back(SelectorRow {
-                is_default: init.default.is_some_and(|value| value == index),
-                content: row.into(),
+                is_default: init
+                    .default
+                    .clone()
+                    .is_some_and(|default_value| default_value.eq(&value)),
                 group: group.clone(),
+                key,
+                value,
             });
         });
 

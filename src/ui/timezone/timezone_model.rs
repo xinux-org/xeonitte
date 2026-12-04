@@ -171,7 +171,21 @@ impl SimpleComponent for TimeZoneModel {
         let mut tzvec = timezones.into_iter().collect::<Vec<_>>();
         tzvec.sort_by(|a, b| a.0.cmp(&b.0));
 
-        let mut timezones_list: Vec<String> = vec![];
+        // let mut timezones_list: Vec<String> = vec![];
+        let mut timezones_map: HashMap<String, String> = HashMap::new();
+        for (zone, tz) in shorttzvec.iter().take(8) {
+            let timestr = if let Ok(time) = glib::DateTime::now(tz) {
+                let time = time
+                    .format("%H:%M")
+                    .unwrap_or_else(|_| glib::GString::from("??"))
+                    .to_string();
+                format!("(GMT-{time}) {}", zone.replace('_', " "))
+            } else {
+                "??".to_string()
+            };
+            timezones_map.insert(zone.into(), timestr);
+        }
+
         for (_country, zones) in tzvec.clone() {
             for (zone, tz) in zones {
                 let timestr = if let Ok(time) = glib::DateTime::now(&tz) {
@@ -183,14 +197,15 @@ impl SimpleComponent for TimeZoneModel {
                 } else {
                     "??".to_string()
                 };
-                timezones_list.push(timestr);
+                // timezones_list.push(timestr);
+                timezones_map.insert(zone.into(), timestr);
             }
         }
 
         let timezones_component = Selector::builder()
             .launch(SelectorInit {
-                default: 0.into(),
-                list: timezones_list,
+                default: None,
+                list: timezones_map,
             })
             .forward(sender.input_sender(), move |msg| match msg {
                 SelectorRowOutput::Select(index) => TimeZoneMsg::SetSelected(Some(format!(""))),
@@ -227,55 +242,10 @@ impl SimpleComponent for TimeZoneModel {
                 .drop_on_shutdown()
         });
 
-        let tzbox = gtk::ListBox::new();
-        let shorttzbox = gtk::ListBox::new();
+        // let tzbox = gtk::ListBox::new();
+        // let shorttzbox = gtk::ListBox::new();
 
         let widgets = view_output!();
-
-        // for (zone, tz) in shorttzvec.iter().take(8) {
-        //     let timestr = if let Ok(time) = glib::DateTime::now(tz) {
-        //         let time = time
-        //             .format("%H:%M")
-        //             .unwrap_or_else(|_| glib::GString::from("??"))
-        //             .to_string();
-        //         format!("(GMT-{time}) {}", zone.replace('_', " "))
-        //     } else {
-        //         "??".to_string()
-        //     };
-        //     view! {
-        //         row = adw::PreferencesRow {
-        //             set_title: zone,
-        //             set_activatable: true,
-        //             #[wrap(Some)]
-        //             set_child = &gtk::Box {
-        //                 set_orientation: gtk::Orientation::Horizontal,
-        //                 set_spacing: 6,
-        //                 set_margin_start: 15,
-        //                 set_margin_end: 7,
-        //                 set_margin_top: 15,
-        //                 set_margin_bottom: 15,
-        //                 gtk::Box {
-        //                     gtk::Label {
-        //                         set_label: &timestr,
-        //                     },
-        //                 },
-        //                 // #[name(rowbtn)]
-        //                 // gtk::CheckButton {
-        //                 //     set_halign: gtk::Align::End,
-        //                 //     set_group: Some(&model.selectiongroup),
-        //                 //     connect_toggled[sender, zone = zone.to_string()] => move |x| {
-        //                 //         if x.is_active() {
-        //                 //             sender.input(TimeZoneMsg::SetSelected(Some(zone.to_string())))
-        //                 //         }
-        //                 //     }
-        //                 // }
-        //             }
-        //         }
-        //     }
-        //     shorttzbox.append(&row);
-        //     // rowbtn.set_active(Some(&zone.to_string()) == model.selected.as_ref());
-        //     // model.timelist.insert(tz.clone(), timelabel);
-        // }
 
         // widgets.tzstack.set_vhomogeneous(false);
 
