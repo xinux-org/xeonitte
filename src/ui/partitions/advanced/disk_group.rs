@@ -19,8 +19,6 @@ use gettextrs::gettext;
 use log::debug;
 use relm4::{adw::prelude::*, factory::*, *};
 
-pub const FILESYSTEM_LIST_CHOICES: &[LinuxFs] = &[LinuxFs::Exfat, LinuxFs::Btrfs, LinuxFs::Ext4];
-
 #[derive(Debug)]
 pub struct AdvancedDiskGroup {
     // Create layout if user adds partition. Othervise no usecase of disk without partitions factory
