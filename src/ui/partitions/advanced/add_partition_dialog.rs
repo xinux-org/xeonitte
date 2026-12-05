@@ -380,6 +380,12 @@ impl Component for AddPartitionDialogModel {
                 sender.output(AddPartitionDialogOutput::Apply(
                     self.partition_disko.clone().unwrap(),
                 ));
+
+                // remove used mountpoints from list
+                MOUNTPOINT_LIST
+                    .write()
+                    .retain(|m| !self.mountpoint_list.contains(m));
+
                 debug!("outputing of AddPartitionDialogOutput::Apply");
             }
             AddPartitionDialogInput::SetVolumeLabelName(name) => {
