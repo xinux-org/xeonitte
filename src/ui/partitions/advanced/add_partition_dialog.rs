@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 
 use gettextrs::gettext;
 use log::debug;
@@ -7,8 +7,8 @@ use relm4::{Component, ComponentParts, ComponentSender, gtk};
 use relm4::{adw::prelude::*, *};
 
 use crate::modules::disk::{
-    BtrfsContent, BtrfsSubvolume, Content, DiskLayout, Fs, MiB, PartitionDef, PartitionSize, Size,
-    SwapContent,
+    BtrfsContent, BtrfsSubvolume, Content, DiskLayout, Fs, LayoutError, MiB, PartitionDef,
+    PartitionSize, Size, SwapContent,
 };
 use crate::ui::list::list_model::{ListItem, ListItemGeneric};
 use crate::ui::partitions::advanced::{ContentUI, LinuxFsUI};
@@ -235,8 +235,18 @@ impl Component for AddPartitionDialogModel {
                                         set_use_underline: true,
                                         connect_changed[sender] => move |entry| {
                                             sender.input(AddPartitionDialogInput::SetVolumeLabelName(entry.text().to_string()));
-                                        }
+                                        },
                                     },
+                                    gtk::Label {
+                                        #[watch]
+                                        set_visible: !model.is_label_name_valid && !name_entry.text().is_empty(),
+                                        #[watch]
+                                        set_label: &gettext("Dublicated label"),
+                                        add_css_class: "error",
+                                        set_halign: gtk::Align::Start,
+                                        set_margin_top: 11,
+                                    },
+
                                 },
                                 #[local_ref]
                                 filesystem_list_factory_widget -> adw::PreferencesGroup {},
@@ -391,10 +401,13 @@ impl Component for AddPartitionDialogModel {
 
                 debug!("outputing of AddPartitionDialogOutput::Apply");
             }
-            AddPartitionDialogInput::SetVolumeLabelName(name) => {
-                debug!("AddPartitionDialogInput::SetVolumeLabelName: {:?}", name);
-                self.is_label_name_valid = !name.is_empty();
-                self.label_name = name;
+            AddPartitionDialogInput::SetVolumeLabelName(label) => {
+                let used_labels = Self::get_unique_label(self.disk_layout.partitions().iter())
+                    .unwrap_or_default();
+
+                self.is_label_name_valid =
+                    !label.is_empty() && !used_labels.contains(label.as_str());
+                self.label_name = label;
             }
         }
     }
@@ -420,5 +433,24 @@ impl AddPartitionDialogModel {
             mountpoint_list_guard.push_back(item);
         }
         mountpoint_list_guard.drop();
+    }
+
+    // Fails on the first label or mountpoint that appears twice.
+    // TODO. Check all disks not one disk.
+    fn get_unique_label<'a>(
+        partitions: impl Iterator<Item = &'a PartitionDef>,
+    ) -> Result<HashSet<&'a str>, LayoutError> {
+        let mut labels: HashSet<&str> = HashSet::new();
+
+        for p in partitions {
+            if let Some(label) = p.label.as_deref() {
+                labels
+                    .insert(label)
+                    .then_some(())
+                    .ok_or_else(|| LayoutError::DuplicateLabel(label.into()))?
+            }
+        }
+
+        Ok(labels)
     }
 }
