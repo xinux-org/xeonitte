@@ -371,7 +371,10 @@ impl Component for AddPartitionDialogModel {
                             label: Some(self.label_name.clone()),
                             size: PartitionSize::Gib(Size::new(2)),
                             type_code: None,
-                            content: Some(Content::Swap(SwapContent::default())),
+                            content: Some(Content::Swap(SwapContent {
+                                resume_device: true,
+                                ..Default::default()
+                            })),
                         }
                         .into();
                     }
