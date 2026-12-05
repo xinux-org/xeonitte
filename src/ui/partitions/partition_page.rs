@@ -186,7 +186,12 @@ impl SimpleComponent for PartitionModel {
                                     #[watch]
                                     set_markup: &if let PartitionSchema::Custom(disks) = &model.schema && !disks.is_empty() {
                                         match validate_layouts(disks) {
-                                            Ok(()) => gettext("Ready to install!"),
+                                            Ok(()) => {
+                                                // All requrements passed
+                                                sender.output(AppMsg::SetCanGoForward(true));
+
+                                                gettext("Ready to install!")
+                                            },
                                             Err(LayoutError::MissingMountpoints(mnts)) => {
                                                 gettext("Missing %d partitions").replace("%d", &mnts.join(" "))
                                             },
@@ -429,6 +434,7 @@ impl SimpleComponent for PartitionModel {
             PartitionMsg::SetHibernation(x) => {
                 println!("HIBERNATION: {x}");
             }
+            // TODO. Find better way to use this signal based on self.method
             PartitionMsg::CheckSelected => {
                 trace!("PartitionMsg::CheckSelected: {:?}", self.schema);
 
@@ -446,9 +452,7 @@ impl SimpleComponent for PartitionModel {
                                 .output(AppMsg::SetPartitionConfig(self.schema.clone().into()));
                         }
                     }
-                    PartitionSchema::Custom(_) => {
-                        let _ = sender.output(AppMsg::SetCanGoForward(false));
-                    }
+                    PartitionSchema::Custom(_disks) => {}
                 }
             }
             PartitionMsg::AddDisk(disk_layout) => {
