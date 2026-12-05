@@ -1,4 +1,3 @@
-use gettextrs::gettext;
 use relm4::gtk;
 
 use crate::{
@@ -40,13 +39,12 @@ impl LinuxFsUI {
             Self::Swap => LinuxFs::Ext4,
         }
     }
-    pub fn to_content_ui(&self) -> ContentUI {
+    pub fn is_multi_selection(&self) -> bool {
         use LinuxFsUI::*;
 
         match self {
-            Ext4 | Xfs | F2fs | Bcachefs | Exfat | Ntfs | Vfat => ContentUI::Filesystem,
-            Btrfs => ContentUI::Btrfs,
-            Swap => ContentUI::Swap,
+            Ext4 | Xfs | F2fs | Bcachefs | Exfat | Ntfs | Vfat => true,
+            Btrfs | Swap => false,
         }
     }
 
@@ -101,11 +99,4 @@ impl WithIdAndTitle for LinuxFsUI {
     fn subtitle(&self) -> String {
         String::new()
     }
-}
-
-#[derive(Debug, Clone)]
-pub enum ContentUI {
-    Filesystem,
-    Btrfs,
-    Swap,
 }

@@ -11,7 +11,7 @@ use crate::modules::disk::{
     PartitionSize, Size, SwapContent,
 };
 use crate::ui::list::list_model::{ListItem, ListItemGeneric};
-use crate::ui::partitions::advanced::{ContentUI, LinuxFsUI};
+use crate::ui::partitions::advanced::LinuxFsUI;
 use crate::ui::partitions::partition_page::MOUNTPOINT_LIST;
 
 #[derive(Debug)]
@@ -418,10 +418,12 @@ impl AddPartitionDialogModel {
         // Create mountpoint widget components
         let mut mountpoint_list_guard = self.mountpoint_list_factory.guard();
         mountpoint_list_guard.clear();
-        let group = match self.linux_fs_ui.to_content_ui() {
-            ContentUI::Filesystem => Some(gtk::CheckButton::new()),
-            ContentUI::Btrfs | ContentUI::Swap => None,
-        };
+
+        let group = self
+            .linux_fs_ui
+            .is_multi_selection()
+            .then_some(gtk::CheckButton::new());
+
         for choice in MOUNTPOINT_LIST.read().clone() {
             let item: ListItem = ListItem {
                 title: choice.to_owned(),

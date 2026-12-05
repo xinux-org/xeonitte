@@ -17,7 +17,6 @@ use crate::{
     utils::SizeType,
 };
 use gettextrs::gettext;
-use log::debug;
 use relm4::{adw::prelude::*, factory::*, *};
 
 #[derive(Debug)]

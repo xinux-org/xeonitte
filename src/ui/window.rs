@@ -17,7 +17,6 @@ use crate::{
     },
     utils::{
         flow::{BRANDING, Choice, DISTRO_NAME, Flow, INTERNET_CHECK_URL, Step},
-        i18n::{i18n, i18n_f},
         install::{InstallAsyncModel, InstallAsyncMsg},
         language::{get_country, get_lang},
         report::ErrorPhase,
@@ -25,7 +24,7 @@ use crate::{
 };
 use adw::prelude::*;
 use gettextrs::gettext;
-use log::{debug, error, info, trace, warn};
+use log::{debug, error, info, trace};
 use relm4::{gtk, *};
 use std::{collections::HashMap, convert::identity, process::Command, thread, time};
 
@@ -756,8 +755,5 @@ impl AppModel {
                 }
             }
         }
-    }
-    fn set_partition_config(&mut self, schema: PartitionSchema) {
-        self.disko_config = disko_from_schema(&schema);
     }
 }
