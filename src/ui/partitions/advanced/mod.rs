@@ -68,12 +68,12 @@ impl LinuxFsUI {
         vec![
             Self::Ext4,
             Self::Btrfs,
+            Self::Vfat,
             Self::Xfs,
             Self::F2fs,
             Self::Bcachefs,
             Self::Exfat,
             Self::Ntfs,
-            Self::Vfat,
             Self::Swap,
         ]
     }
