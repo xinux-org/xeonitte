@@ -1,7 +1,8 @@
-use crate::modules::disk::{self, GiB};
+use crate::modules::disk::{self, Content, GiB};
 use crate::ui::list::list_model::ListItemMsgGeneric;
 use crate::ui::partitions::advanced::LinuxFsUI;
 use crate::ui::partitions::advanced::add_partition_dialog::AddPartitionDialogOutput;
+use crate::ui::partitions::partition_page::MOUNTPOINT_LIST;
 use crate::{
     modules::disk::{DiskLayout, MiB, PartitionDef},
     ui::{
@@ -238,7 +239,7 @@ impl FactoryComponent for AdvancedDiskGroup {
                 sender.output(AdvancedDiskGroupOut::AddDisk(self.disk_layout.clone()));
             }
             AdvancedDiskGroupMsg::DeletePartition(label) => {
-                let (index, _partition) = self
+                let (index, partition) = self
                     .partitions
                     .iter()
                     .enumerate()
@@ -251,6 +252,20 @@ impl FactoryComponent for AdvancedDiskGroup {
                             .unwrap_or_default()
                     })
                     .unwrap();
+
+                // add back used mountpoints to list
+                let mut mountpoints = partition
+                    .partition_disko
+                    .content
+                    .clone()
+                    .map(|c| {
+                        c.mountpoints()
+                            .into_iter()
+                            .map(String::from)
+                            .collect::<Vec<String>>()
+                    })
+                    .unwrap_or_default();
+                MOUNTPOINT_LIST.write().append(&mut mountpoints);
 
                 self.partitions.guard().remove(index);
                 self.disk_layout = self.disk_layout.remove_partition(&label).unwrap();
