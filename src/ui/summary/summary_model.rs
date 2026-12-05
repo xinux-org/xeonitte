@@ -1,4 +1,4 @@
-use crate::ui::partitions::partition_page::PartitionSchema;
+use crate::ui::partitions::partition_page::{FullDiskOptions, PartitionSchema};
 use crate::ui::summary::summary_factory::Partition;
 use crate::ui::window::{AppMsg, UserConfig};
 use adw::prelude::*;
@@ -11,7 +11,7 @@ pub struct SummaryModel {
     languageconfig: Option<String>,
     keyboardconfig: Option<String>,
     timezoneconfig: Option<String>,
-    partitionconfig: Option<PartitionSchema>,
+    disk_schema: PartitionSchema,
     userconfig: Option<UserConfig>,
 
     prettylanguage: Option<String>,
@@ -28,7 +28,7 @@ pub enum SummaryMsg {
         Option<String>,
         Option<String>,
         Option<String>,
-        Option<PartitionSchema>,
+        PartitionSchema,
         Box<Option<UserConfig>>,
     ),
     ShowHostname(bool),
@@ -88,8 +88,8 @@ impl SimpleComponent for SummaryModel {
                         },
                     },
 
-                    match &model.partitionconfig {
-                        Some(PartitionSchema::FullDisk(disk)) => {
+                    match &model.disk_schema {
+                        PartitionSchema::FullDisk(disk) => {
                             adw::PreferencesGroup {
                                 #[watch]
                                 set_title: &gettext("Partitions"),
@@ -106,21 +106,11 @@ impl SimpleComponent for SummaryModel {
                                 },
                             }
                         }
-                        Some(PartitionSchema::Custom(_disks)) => {
+                        PartitionSchema::Custom(_disks) => {
                             #[local]
                             custompartitiongroup -> adw::PreferencesGroup {
                                 #[watch]
                                 set_title: &gettext("Partitions")
-                            }
-                        }
-                        None => {
-                            adw::PreferencesGroup {
-                                #[watch]
-                                set_title: &gettext("Partitions"),
-                                adw::ActionRow {
-                                    set_activatable: false,
-                                    set_title: "N/A",
-                                },
                             }
                         }
                     },
@@ -198,7 +188,7 @@ impl SimpleComponent for SummaryModel {
             languageconfig: None,
             keyboardconfig: None,
             timezoneconfig: None,
-            partitionconfig: None,
+            disk_schema: PartitionSchema::FullDisk(FullDiskOptions::default()),
             userconfig: None,
             prettylanguage: None,
             prettykeyboard: None,
@@ -218,7 +208,7 @@ impl SimpleComponent for SummaryModel {
                 languageconfig,
                 keyboardconfig,
                 timezoneconfig,
-                partitionconfig,
+                disk_schema,
                 userconfig,
             ) => {
                 let debuguser = userconfig.clone().map(|mut user| {
@@ -227,12 +217,12 @@ impl SimpleComponent for SummaryModel {
                     user
                 });
 
-                let debugpartition = match partitionconfig.clone() {
-                    Some(PartitionSchema::FullDisk(mut x)) => {
-                        x.passphrase = Some("*****".to_string());
-                        Some(PartitionSchema::FullDisk(x))
+                let debugpartition = match disk_schema.clone() {
+                    PartitionSchema::FullDisk(mut d) => {
+                        d.passphrase = Some("*****".to_string());
+                        PartitionSchema::FullDisk(d)
                     }
-                    Some(PartitionSchema::Custom(_)) | None => None,
+                    PartitionSchema::Custom(d) => PartitionSchema::Custom(d),
                 };
                 debug!(
                     "SetConfig: {:?}, {:?}, {:?}, {:?}, {:?}",
@@ -241,7 +231,7 @@ impl SimpleComponent for SummaryModel {
                 self.languageconfig = languageconfig;
                 self.keyboardconfig = keyboardconfig;
                 self.timezoneconfig = timezoneconfig;
-                self.partitionconfig = partitionconfig;
+                self.disk_schema = disk_schema;
                 self.userconfig = *userconfig;
 
                 if let Some(lang) = self.languageconfig.as_ref() {

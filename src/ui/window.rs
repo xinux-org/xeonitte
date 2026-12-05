@@ -7,7 +7,7 @@ use crate::{
         keyboard::keyboard_model::{KeyboardModel, KeyboardMsg},
         list::list_model::{ListInit, ListModel, ListMsg},
         partitions::partition_page::{
-            PARTITION_BROKER, PartitionModel, PartitionMsg, PartitionSchema,
+            FullDiskOptions, PARTITION_BROKER, PartitionModel, PartitionMsg, PartitionSchema,
         },
         quitdialog::QuitDialogModel,
         summary::summary_model::{SummaryModel, SummaryMsg},
@@ -54,7 +54,7 @@ pub struct AppModel {
     languageconfig: Option<String>,
     keyboardconfig: Option<String>,
     timezoneconfig: Option<String>,
-    partitionconfig: Option<PartitionSchema>,
+    disk_schema: PartitionSchema,
     disko_config: NixModule,
     userconfig: Option<UserConfig>,
 
@@ -81,7 +81,7 @@ pub enum AppMsg {
     SetLanguageConfig(Option<String>),
     SetKeyboardConfig(Option<String>),
     SetTimezoneConfig(Option<String>),
-    SetPartitionConfig(Option<PartitionSchema>),
+    SetPartitionConfig(PartitionSchema),
     SetUserConfig(Option<UserConfig>),
     SetStackPageConfig(Flow),
     SetListConfig(String, HashMap<String, Choice>),
@@ -451,7 +451,7 @@ impl Component for AppModel {
             languageconfig: None,
             keyboardconfig: None,
             timezoneconfig: None,
-            partitionconfig: None,
+            disk_schema: PartitionSchema::FullDisk(FullDiskOptions::default()),
             userconfig: None,
             disko_config: NixModule::new(),
         };
@@ -507,7 +507,7 @@ impl Component for AppModel {
                                 self.languageconfig.clone(),
                                 self.keyboardconfig.clone(),
                                 self.timezoneconfig.clone(),
-                                self.partitionconfig.clone(),
+                                self.disk_schema.clone(),
                                 Box::new(self.userconfig.clone()),
                             ));
                             self.can_go_forward = true;
@@ -607,9 +607,9 @@ impl Component for AppModel {
             AppMsg::SetTimezoneConfig(timezone) => {
                 self.timezoneconfig = timezone;
             }
-            AppMsg::SetPartitionConfig(partition) => {
-                self.set_partition_config(&partition);
-                self.partitionconfig = partition;
+            AppMsg::SetPartitionConfig(schema) => {
+                self.disko_config = disko_from_schema(&schema);
+                self.disk_schema = schema;
             }
             AppMsg::SetUserConfig(user) => {
                 self.userconfig = user;
@@ -626,7 +626,7 @@ impl Component for AppModel {
                     self.languageconfig.clone(),
                     self.timezoneconfig.clone(),
                     self.keyboardconfig.clone(),
-                    Box::new(self.partitionconfig.clone()),
+                    Box::new(self.disk_schema.clone()),
                     Box::new(self.userconfig.clone()),
                     self.listconfig.clone(),
                     self.config.config_type(),
@@ -757,138 +757,7 @@ impl AppModel {
             }
         }
     }
-    fn set_partition_config(&mut self, schema: &Option<PartitionSchema>) {
-        if let Some(partition_schema) = schema.clone() {
-            self.disko_config = disko_from_schema(&partition_schema);
-            //             match partition_schema {
-            //                 PartitionSchema::FullDisk(FullDiskOptions {
-            //                     device, encryption, ..
-            //                 }) => {
-            //                     let devices = if encryption {
-            //                         luks_encrypted(device, LUKS_PASSWORD_FILE)
-            //                     } else {
-            //                         canonical(device)
-            //                     };
-            //                     self.disko_config = devices.clone();
-            //                 }
-            //                 PartitionSchema::Custom(CustomOptions {
-            //                     partitions,
-            //                     encryption: _,
-            //                     passphrase: _,
-            //                     disk_size: _,
-            //                 }) => {
-            //                     let mut luks_settings = Attrs::new();
-            //                     luks_settings.insert("allowDiscards".into(), NixValue::Bool(true));
-            //
-            //                     let any_encrypted = partitions.values().any(|p| p.encrypt);
-            //
-            //                     let make_fs_content = |fs: Filesystem, encrypt: bool, luks_name: String| {
-            //                         if encrypt {
-            //                             PartitionContent::Luks(Luks {
-            //                                 name: luks_name,
-            //                                 password_file: Some(LUKS_PASSWORD_FILE.into()),
-            //                                 settings: luks_settings.clone(),
-            //                                 content: Some(Box::new(DeviceContent::Filesystem(fs))),
-            //                                 ..Default::default()
-            //                             })
-            //                         } else {
-            //                             PartitionContent::Filesystem(fs)
-            //                         }
-            //                     };
-            //
-            //                     let mut disk_disko: BTreeMap<String, Disk> = Attrs::new();
-            //
-            //                     // TODO: improve pattern match with custom names and write it simpler
-            //                     for (name, part) in partitions.iter() {
-            //                         let part_key = name.rsplit('/').next().unwrap_or(name.as_str()).to_string();
-            //                         let encrypt = part.encrypt;
-            //
-            //                         let (type_code, content) =
-            //                             match (part.mountpoint.as_deref(), part.format.as_deref()) {
-            //                                 (Some("/boot"), fmt) => (
-            //                                     Some("EF00".to_string()),
-            //                                     PartitionContent::Filesystem(Filesystem {
-            //                                         format: fmt.unwrap_or("vfat").into(),
-            //                                         mountpoint: Some("/boot".into()),
-            //                                         mount_options: vec!["umask=0077".into()],
-            //                                         ..Default::default()
-            //                                     }),
-            //                                 ),
-            //                                 (None, Some("swap")) => {
-            //                                     let swap = Swap {
-            //                                         resume_device: Some(true),
-            //                                         ..Default::default()
-            //                                     };
-            //                                     // if luks on swap also take it
-            //                                     let content = if any_encrypted {
-            //                                         PartitionContent::Luks(Luks {
-            //                                             name: format!("crypted-{}", part_key),
-            //                                             password_file: Some(LUKS_PASSWORD_FILE.into()),
-            //                                             settings: luks_settings.clone(),
-            //                                             content: Some(Box::new(DeviceContent::Swap(swap))),
-            //                                             ..Default::default()
-            //                                         })
-            //                                     } else {
-            //                                         PartitionContent::Swap(swap)
-            //                                     };
-            //                                     (None, content)
-            //                                 }
-            //                                 (Some(mount), fmt) => (
-            //                                     None,
-            //                                     make_fs_content(
-            //                                         Filesystem {
-            //                                             format: fmt.unwrap_or("ext4").into(),
-            //                                             mountpoint: Some(mount.to_string()),
-            //                                             ..Default::default()
-            //                                         },
-            //                                         encrypt,
-            //                                         format!("crypted-{}", part_key),
-            //                                     ),
-            //                                 ),
-            //                                 (None, Some(fmt)) => (
-            //                                     None,
-            //                                     make_fs_content(
-            //                                         Filesystem {
-            //                                             format: fmt.into(),
-            //                                             ..Default::default()
-            //                                         },
-            //                                         encrypt,
-            //                                         format!("crypted-{}", part_key),
-            //                                     ),
-            //                                 ),
-            //                                 (None, None) => continue,
-            //                             };
-            //
-            //                         let disko_partition = Partition {
-            //                             type_code,
-            //                             size: if part.is_full {
-            //                                 Some("100%".into())
-            //                             } else {
-            //                                 Some(get_storage_size_for_disko(Size::from_bytes(part.size)))
-            //                             },
-            //                             content: Some(content),
-            //                             ..Default::default()
-            //                         };
-            //
-            //                         let disk_key = part
-            //                             .device
-            //                             .rsplit('/')
-            //                             .next()
-            //                             .unwrap_or(part.device.as_str())
-            //                             .to_string();
-            //                         let disk = disk_disko.entry(disk_key).or_insert_with(|| Disk {
-            //                             device: part.device.clone(),
-            //                             content: Some(DeviceContent::Gpt(Gpt::default())),
-            //                             ..Default::default()
-            //                         });
-            //                         if let Some(DeviceContent::Gpt(gpt)) = disk.content.as_mut() {
-            //                             gpt.partitions.insert(part_key, disko_partition);
-            //                         }
-            //                     }
-            //                     let devices = Devices { disk: disk_disko };
-            //                     self.diskoconfig = devices;
-            //                 }
-            //             };
-        }
+    fn set_partition_config(&mut self, schema: PartitionSchema) {
+        self.disko_config = disko_from_schema(&schema);
     }
 }

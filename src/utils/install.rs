@@ -34,7 +34,7 @@ pub enum InstallAsyncMsg {
         Option<String>,
         Option<String>,
         Option<String>,
-        Box<Option<PartitionSchema>>,
+        Box<PartitionSchema>,
         Box<Option<UserConfig>>,
         // Listconfig
         HashMap<String, HashMap<String, Choice>>,
@@ -72,7 +72,7 @@ impl Worker for InstallAsyncModel {
                 language,
                 timezone,
                 keyboard,
-                partitions,
+                disk_schema,
                 user,
                 listconfig,
                 configtype,
@@ -203,18 +203,17 @@ impl Worker for InstallAsyncModel {
                     "Step 3: Make configuration".to_string(),
                 ));
                 let mut mbrdisk = None;
-                if let Some(partitions) = partitions.as_ref() {
-                    match partitions {
-                        PartitionSchema::FullDisk(disk) => {
-                            mbrdisk = Some(disk.disk_id.clone());
-                        }
-                        PartitionSchema::Custom(options) => {
-                            // for part in options.partitions.values() {
-                            //     if part.mountpoint == Some("/".to_string()) {
-                            //         mbrdisk = Some(part.device.to_string());
-                            //     }
-                            // }
-                        }
+
+                match *disk_schema {
+                    PartitionSchema::FullDisk(disk) => {
+                        mbrdisk = Some(disk.disk_id.clone());
+                    }
+                    PartitionSchema::Custom(_disks) => {
+                        // for part in options.partitions.values() {
+                        //     if part.mountpoint == Some("/".to_string()) {
+                        //         mbrdisk = Some(part.device.to_string());
+                        //     }
+                        // }
                     }
                 }
 

@@ -82,6 +82,7 @@ pub struct FullDiskOptions {
     pub disk_size: u64,
 }
 
+// Basic (single disk) & Advanced mode (multi disk)
 #[derive(Debug, Clone)]
 pub enum PartitionSchema {
     FullDisk(FullDiskOptions),
@@ -173,6 +174,7 @@ impl SimpleComponent for PartitionModel {
                                 add_css_class: "title-1"
                             },
 
+                            // TODO. Maybe write code calling validate_layouts only one time?
                             gtk::Button {
                                 #[watch]
                                 set_css_classes: if let PartitionSchema::Custom(disks) = &model.schema && !disks.is_empty() {
@@ -189,6 +191,8 @@ impl SimpleComponent for PartitionModel {
                                             Ok(()) => {
                                                 // All requrements passed
                                                 sender.output(AppMsg::SetCanGoForward(true));
+                                                sender
+                                                    .output(AppMsg::SetPartitionConfig(model.schema.clone()));
 
                                                 gettext("Ready to install!")
                                             },
@@ -329,7 +333,6 @@ impl SimpleComponent for PartitionModel {
                     PartitionMethod::Advanced => sender.input(PartitionMsg::RefreshAdvanced),
                 }
 
-                // self.schema = None;
                 self.encryption_enabled = self.method == PartitionMethod::Basic;
 
                 sender.output_sender().emit(AppMsg::SetCanGoForward(false));
@@ -448,8 +451,7 @@ impl SimpleComponent for PartitionModel {
                     PartitionSchema::FullDisk(_) => {
                         let _ = sender.output(AppMsg::SetCanGoForward(password_valid));
                         if password_valid {
-                            let _ = sender
-                                .output(AppMsg::SetPartitionConfig(self.schema.clone().into()));
+                            let _ = sender.output(AppMsg::SetPartitionConfig(self.schema.clone()));
                         }
                     }
                     PartitionSchema::Custom(_disks) => {}
