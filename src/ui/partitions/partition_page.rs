@@ -181,7 +181,7 @@ impl SimpleComponent for PartitionModel {
 
                             gtk::Button {
                                 #[watch]
-                                set_css_classes: if let PartitionSchema::Custom(disks) = &model.schema {
+                                set_css_classes: if let PartitionSchema::Custom(disks) = &model.schema && !disks.is_empty() {
                                     match validate_layouts(disks) {
                                         Ok(()) => &["pill", "success"],
                                         Err(_why) => &["pill", "error"]
@@ -190,7 +190,7 @@ impl SimpleComponent for PartitionModel {
                                 set_can_target: false,
                                 gtk::Label {
                                     #[watch]
-                                    set_markup: &if let PartitionSchema::Custom(disks) = &model.schema {
+                                    set_markup: &if let PartitionSchema::Custom(disks) = &model.schema && !disks.is_empty() {
                                         match validate_layouts(disks) {
                                             Ok(()) => gettext("Ready to install!"),
                                             Err(LayoutError::MissingMountpoints(mnts)) => {
@@ -198,7 +198,7 @@ impl SimpleComponent for PartitionModel {
                                             },
                                             Err(why) => why.to_string()
                                         }
-                                    } else {gettext("Missing some partition")},
+                                    } else {gettext("No disk configured yet")},
                                 }
                             },
 
