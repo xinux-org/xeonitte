@@ -13,15 +13,16 @@ pub mod partition_row;
 /// Linux filesystem formats for use with `Content::Filesystem`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LinuxFsUI {
+    // order made intentional based on most used
     Ext4,
-    Xfs,
-    F2fs,
-    Bcachefs,
-    Exfat,
-    Ntfs,
     Vfat,
     Btrfs,
     Swap,
+    Xfs,
+    F2fs,
+    Exfat,
+    Ntfs,
+    Bcachefs,
 }
 
 impl LinuxFsUI {
