@@ -29,7 +29,7 @@ use crate::{
 // partition qo'shish.
 // label xosnom ekanligini tekshirish
 // / va /boot bor yo'qligini tekshirish
-pub static DISK_LAYOUT_LIST: SharedState<Vec<DiskLayout>> = SharedState::new();
+// pub static DISK_LAYOUT_LIST: SharedState<Vec<DiskLayout>> = SharedState::new();
 
 pub static MOUNTPOINT_LIST: SharedState<Vec<String>> = SharedState::new();
 
@@ -41,7 +41,6 @@ pub struct PartitionModel {
     method: PartitionMethod,
     diskgroupbtn: gtk::CheckButton,
     schema: PartitionSchema,
-    efi: bool,
     encryption_enabled: bool,
     luks_password: Controller<LuksPasswordComponent>,
     hibernation: Controller<Hibernation>,
@@ -281,7 +280,6 @@ impl SimpleComponent for PartitionModel {
             method: PartitionMethod::Basic,
             diskgroupbtn: gtk::CheckButton::new(),
             schema: PartitionSchema::FullDisk(FullDiskOptions::default()),
-            efi: distinst_disks::Bootloader::detect() == distinst_disks::Bootloader::Efi,
             luks_password: luks_model,
             hibernation: hibernation_model,
             encryption_enabled: true,
@@ -317,13 +315,6 @@ impl SimpleComponent for PartitionModel {
             PartitionMsg::Refresh => {
                 let disks: Vec<Disk> = Disk::list();
                 debug!("Got disks: {:#?}", disks);
-
-                // This for read & write
-                *DISK_LAYOUT_LIST.write() = disks
-                    .clone()
-                    .iter()
-                    .map(|disk| DiskLayout::new(disk.id_path(), disk.size))
-                    .collect();
 
                 // This needed for only initial UI layout.
                 self.disks_list = disks;
