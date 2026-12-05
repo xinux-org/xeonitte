@@ -2,9 +2,9 @@ use std::collections::{BTreeMap, HashSet};
 
 use gettextrs::gettext;
 use log::debug;
+use relm4::adw::{self, prelude::*};
 use relm4::factory::FactoryVecDeque;
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
-use relm4::{adw::prelude::*, *};
 
 use crate::modules::disk::{
     BtrfsContent, BtrfsSubvolume, Content, DiskLayout, Fs, LayoutError, MiB, PartitionDef,

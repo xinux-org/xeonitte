@@ -1,4 +1,4 @@
-use crate::modules::disk::{self, Content, GiB};
+use crate::modules::disk::{self, GiB};
 use crate::ui::list::list_model::ListItemMsgGeneric;
 use crate::ui::partitions::advanced::LinuxFsUI;
 use crate::ui::partitions::advanced::add_partition_dialog::AddPartitionDialogOutput;

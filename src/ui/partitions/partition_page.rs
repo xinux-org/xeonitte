@@ -31,11 +31,6 @@ use crate::{
 // / va /boot bor yo'qligini tekshirish
 pub static DISK_LAYOUT_LIST: SharedState<Vec<DiskLayout>> = SharedState::new();
 
-// mountpoint roʻyxatdan turib tanlanadi
-// partitionda tanlangan mountpoint qayta tanlanmaydi.
-// Roʻyxatgan olib tashlanadi ishlatilgandi
-// Roʻyxatgan maxsus qoʻshilganida bori yo ishlatilib olib
-// tashlangani qayta qoʻshilmaydi
 pub static MOUNTPOINT_LIST: SharedState<Vec<String>> = SharedState::new();
 
 pub static PARTITION_BROKER: MessageBroker<PartitionMsg> = MessageBroker::new();
@@ -467,8 +462,8 @@ impl SimpleComponent for PartitionModel {
             }
             PartitionMsg::AddDisk(disk_layout) => {
                 if let PartitionSchema::Custom(disks) = &self.schema.clone() {
-                    // At start and every refresh disk schemas will be empty.
-                    // When partition added it gives whole disk_layout from factory
+                    // At start and every refresh, disk schemas will be empty.
+                    // When partition added, it gives whole disk_layout from factory
                     // Replace old disks when new partition added
                     let mut disks_new = disks.clone();
                     disks_new.retain(|d| d.device.ne(&disk_layout.device));
