@@ -1,7 +1,7 @@
 use crate::modules::disk::{self, GiB};
 use crate::ui::list::list_model::ListItemMsgGeneric;
-use crate::ui::partitions::advanced::LinuxFsUI;
 use crate::ui::partitions::advanced::add_partition_dialog::AddPartitionDialogOutput;
+use crate::ui::partitions::advanced::{LinuxFsUI, to_disko_str_ui};
 use crate::ui::partitions::partition_page::MOUNTPOINT_LIST;
 use crate::{
     modules::disk::{DiskLayout, MiB, PartitionDef},
@@ -94,7 +94,7 @@ impl FactoryComponent for AdvancedDiskGroup {
                                 },
                                 gtk::Label {
                                     #[watch]
-                                    set_text: &self.disk_layout.total_space::<disk::GiB>().to_disko_str_ui(),
+                                    set_text: &to_disko_str_ui(self.disk_layout.total_space::<disk::GiB>().to_disko_str()),
                                 },
                             },
                             gtk::Box {
@@ -109,7 +109,7 @@ impl FactoryComponent for AdvancedDiskGroup {
                                 #[name = "free_space"]
                                 gtk::Label {
                                     #[watch]
-                                    set_text: &self.disk_layout.free_space::<disk::GiB>().to_disko_str_ui(),
+                                    set_text: &to_disko_str_ui(self.disk_layout.total_space::<disk::GiB>().to_disko_str()),
                                 },
                             },
                             gtk::Box {
@@ -145,7 +145,7 @@ impl FactoryComponent for AdvancedDiskGroup {
                         adw::ActionRow {
                             set_title: &gettext("Free space"),
                             #[watch]
-                            set_subtitle: &self.disk_layout.free_space::<GiB>().to_disko_str_ui(),
+                            set_subtitle: &to_disko_str_ui(self.disk_layout.total_space::<disk::GiB>().to_disko_str()),
                             set_selectable: false,
                             set_activatable: false,
                         },

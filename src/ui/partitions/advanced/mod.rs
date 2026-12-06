@@ -100,3 +100,16 @@ impl WithIdAndTitle for LinuxFsUI {
         String::new()
     }
 }
+
+pub fn to_disko_str_ui(size: String) -> String {
+    let error = "Cannot get size with units into UI".to_string();
+    if size.is_empty() {
+        return error;
+    }
+
+    // Example: 42M + B = 42 MB
+    size.chars()
+        .last()
+        .map(|l| size.replace(l, &format!(" {}B", l)))
+        .unwrap_or(error)
+}

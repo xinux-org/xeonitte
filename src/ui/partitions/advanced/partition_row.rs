@@ -1,4 +1,4 @@
-use crate::modules::disk::PartitionDef;
+use crate::{modules::disk::PartitionDef, ui::partitions::advanced::to_disko_str_ui};
 use gettextrs::gettext;
 use relm4::{
     actions::{RelmAction, RelmActionGroup},
@@ -48,7 +48,7 @@ impl FactoryComponent for Partition {
     view! {
         #[root]
         &adw::ExpanderRow {
-            set_title: &self.partition_disko.size.to_disko_str_ui(),
+            set_title: &to_disko_str_ui(self.partition_disko.size.to_disko_str()) ,
             set_subtitle: &self.partition_disko.label.clone().unwrap(),
             #[name = "block_menu_id"]
             add_suffix = &gtk::MenuButton {
