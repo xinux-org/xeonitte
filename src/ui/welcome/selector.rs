@@ -1,7 +1,6 @@
 use relm4::factory::{DynamicIndex, FactoryComponent, FactorySender, FactoryVecDeque};
 use relm4::{ComponentParts, ComponentSender, SimpleComponent};
 use relm4::{adw, adw::prelude::*, gtk};
-use std::collections::HashMap;
 use std::convert::identity;
 
 #[derive(Debug)]
@@ -61,7 +60,7 @@ pub struct Selector {
 
 pub struct SelectorInit {
     pub default: Option<String>,
-    pub list: HashMap<String, String>,
+    pub list: Vec<(String, String)>,
 }
 
 #[relm4::component(pub)]

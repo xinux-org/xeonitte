@@ -74,14 +74,14 @@ impl SimpleComponent for WelcomeModel {
             })
             .forward(sender.input_sender(), move |msg| match msg {
                 SelectorRowOutput::Select(key) => {
-                    let selected = formatted_languages.get(&key).and_then(|selected_title| {
-                        languages.iter().find_map(|locale| {
-                            locale
-                                .variants
-                                .iter()
-                                .find(|utf| utf.title == *selected_title)
-                        })
-                    });
+                    let selected = formatted_languages
+                        .iter()
+                        .find(|(k, _)| key == *k)
+                        .and_then(|(_, v)| {
+                            languages.iter().find_map(|locale| {
+                                locale.variants.iter().find(|utf| utf.title == *v)
+                            })
+                        });
                     WelcomeMsg::SetSelected(selected.map(|utf| utf.code.clone()))
                 }
             });
@@ -136,7 +136,7 @@ impl WelcomeModel {
     pub fn format_languages(
         default_utf_code: Option<String>,
         languages: Vec<Locale>,
-    ) -> (Option<String>, HashMap<String, String>) {
+    ) -> (Option<String>, Vec<(String, String)>) {
         // List of 6 popular languages
         let default_langs_codes = ["uz_UZ.UTF-8", "en_US.UTF-8", "ru_RU.UTF-8"].map(String::from);
 
@@ -172,7 +172,7 @@ impl WelcomeModel {
             .flat_map(|locale| locale.variants.clone());
 
         // let titles: Vec<String> = variants.clone().map(|utf| utf.title).collect();
-        let titles_map: HashMap<String, String> =
+        let titles_map: Vec<(String, String)> =
             variants.clone().map(|utf| (utf.code, utf.title)).collect();
 
         let default_index = default_utf_code.and_then(|code| {

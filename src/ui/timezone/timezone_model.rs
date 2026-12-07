@@ -7,6 +7,7 @@ use gnome_desktop::{self, WallClockExt};
 use log::{debug, trace};
 use relm4::gtk::glib::{self, TimeZone};
 use relm4::*;
+use std::ops::Div;
 use std::{collections::HashMap, process::Command};
 
 #[tracker::track]
@@ -125,14 +126,14 @@ impl SimpleComponent for TimeZoneModel {
 
         let y = countries.timezones();
 
-        let shorttzvec_entries = &[
-            "Asia/Tashkent",
-            "America/New_York",
-            "Asia/Tokyo",
-            "Europe/Moscow",
-        ];
+        // let shorttzvec_entries = &[
+        //     "Asia/Tashkent",
+        //     "America/New_York",
+        //     "Asia/Tokyo",
+        //     "Europe/Moscow",
+        // ];
 
-        let mut shorttzvec = vec![];
+        // let mut shorttzvec = vec![];
         let mut selected = gnome_desktop::WallClock::new()
             .timezone()
             .map(|x| x.identifier().to_string());
@@ -154,64 +155,75 @@ impl SimpleComponent for TimeZoneModel {
                     .get_mut(country)
                     .unwrap()
                     .push((region.to_string(), tz.clone()));
-                if shorttzvec_entries.contains(&tz.identifier().as_str()) {
-                    shorttzvec.push((format!("{}/{}", country, region), tz.clone()));
-                } else if selected.as_ref() == Some(&tz.identifier().to_string()) {
-                    shorttzvec.insert(0, (format!("{}/{}", country, region), tz.clone()));
-                }
+                // if shorttzvec_entries.contains(&tz.identifier().as_str()) {
+                //     shorttzvec.push((format!("{}/{}", country, region), tz.clone()));
+                // } else if selected.as_ref() == Some(&tz.identifier().to_string()) {
+                //     shorttzvec.insert(0, (format!("{}/{}", country, region), tz.clone()));
+                // }
             }
         }
 
-        shorttzvec.sort_by(|a, b| a.0.cmp(&b.0));
+        // shorttzvec.sort_by(|a, b| a.0.cmp(&b.0));
 
-        timezones.iter_mut().for_each(|(_, vec)| {
-            vec.sort();
-        });
+        //         timezones.iter_mut().for_each(|(_, vec)| {
+        //             vec.sort();
+        //         });
+        //
+        let tzvec = timezones.into_iter().collect::<Vec<_>>();
+        // tzvec.sort_by(|a, b| a.0.cmp(&b.0));
 
-        let mut tzvec = timezones.into_iter().collect::<Vec<_>>();
-        tzvec.sort_by(|a, b| a.0.cmp(&b.0));
+        // for (zone, tz) in shorttzvec.iter().take(8) {
+        //     let offset = tz.offset(0);
+        //     let utc = ((offset % 3600) + offset) / 3600;
+        //     let utc_str = if utc > 0 {
+        //         format!("+{utc}")
+        //     } else {
+        //         utc.to_string()
+        //     };
+        //     timezones_vec.push((
+        //         zone.clone(),
+        //         format!("(GMT {utc_str}) {}", zone.replace('_', " ")),
+        //     ));
+        // }
 
-        // let mut timezones_list: Vec<String> = vec![];
-        let mut timezones_map: HashMap<String, String> = HashMap::new();
-        for (zone, tz) in shorttzvec.iter().take(8) {
-            let timestr = if let Ok(time) = glib::DateTime::now(tz) {
-                let time = time
-                    .format("%H:%M")
-                    .unwrap_or_else(|_| glib::GString::from("??"))
-                    .to_string();
-                format!("(GMT-{time}) {}", zone.replace('_', " "))
-            } else {
-                "??".to_string()
-            };
-            timezones_map.insert(zone.into(), timestr);
-        }
-
+        let mut timezones_with_utc: Vec<(i32, (String, String))> = vec![];
         for (_country, zones) in tzvec.clone() {
             for (zone, tz) in zones {
-                let timestr = if let Ok(time) = glib::DateTime::now(&tz) {
-                    let time = time
-                        .format("%H:%M")
-                        .unwrap_or_else(|_| glib::GString::from("??"))
-                        .to_string();
-                    format!("(GMT-{time}) {}", zone.replace('_', " "))
+                let offset = tz.offset(0);
+                let utc = ((offset % 3600) + offset) / 3600;
+                let utc_str = if utc > 0 {
+                    format!("+{utc}")
                 } else {
-                    "??".to_string()
+                    utc.to_string()
                 };
-                // timezones_list.push(timestr);
-                timezones_map.insert(zone.into(), timestr);
+
+                timezones_with_utc.push((
+                    utc,
+                    (
+                        tz.identifier().to_string(),
+                        format!("(GMT {utc_str}) {}", zone.replace('_', " ")),
+                    ),
+                ));
             }
         }
+
+        // sort timezones based on utc codes, e.g: GMT -1, GMT 0, GMT +1
+        timezones_with_utc.sort_by(|(a, _), (b, _)| a.cmp(b));
+        dbg!(&timezones_with_utc);
+
+        let timezones_vec: Vec<(String, String)> =
+            timezones_with_utc.into_iter().map(|(_, tz)| tz).collect();
 
         let timezones_component = Selector::builder()
             .launch(SelectorInit {
                 default: None,
-                list: timezones_map,
+                list: timezones_vec,
             })
             .forward(sender.input_sender(), move |msg| match msg {
-                SelectorRowOutput::Select(index) => TimeZoneMsg::SetSelected(Some(format!(""))),
+                SelectorRowOutput::Select(key) => TimeZoneMsg::SetSelected(key.into()),
             });
 
-        let mut model = TimeZoneModel {
+        let model = TimeZoneModel {
             language: Some("en".to_string()),
             country: Some("us".to_string()),
             timezones: tzvec,
