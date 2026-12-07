@@ -30,6 +30,7 @@ pub struct TimeZoneModel {
 pub enum TimeZoneMsg {
     ToggleShowall,
     SetSelected(Option<String>),
+    SetCountry(Option<String>),
     SetTime(String),
     CheckSelected,
 }
@@ -310,6 +311,7 @@ impl SimpleComponent for TimeZoneModel {
                     });
                 }
             }
+            TimeZoneMsg::SetCountry(country) => self.country = country,
         }
     }
 }

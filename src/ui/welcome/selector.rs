@@ -5,7 +5,7 @@ use std::convert::identity;
 
 #[derive(Debug)]
 pub struct SelectorRow {
-    is_default: bool,
+    active: bool,
     key: String,
     value: String,
     group: gtk::ToggleButton,
@@ -16,10 +16,15 @@ pub enum SelectorRowOutput {
     Select(String),
 }
 
+#[derive(Debug)]
+pub enum SelectorRowMsg {
+    Select(bool),
+}
+
 #[relm4::factory(pub)]
 impl FactoryComponent for SelectorRow {
     type Init = SelectorRow;
-    type Input = ();
+    type Input = SelectorRowMsg;
     type Output = SelectorRowOutput;
     type CommandOutput = ();
     type ParentWidget = gtk::Box;
@@ -27,7 +32,8 @@ impl FactoryComponent for SelectorRow {
     view! {
         #[root]
         gtk::ToggleButton {
-            set_active: self.is_default,
+            #[watch]
+            set_active: self.active,
             set_group: Some(&self.group),
             set_has_frame: false,
             add_css_class: "selector-row",
@@ -51,11 +57,17 @@ impl FactoryComponent for SelectorRow {
     fn init_model(init: Self::Init, _index: &DynamicIndex, _sender: FactorySender<Self>) -> Self {
         init
     }
+    fn update(&mut self, message: Self::Input, _sender: FactorySender<Self>) {
+        match message {
+            SelectorRowMsg::Select(active) => self.active = active,
+        }
+    }
 }
 
 #[derive(Debug)]
 pub struct Selector {
-    rows: FactoryVecDeque<SelectorRow>,
+    pub list: Vec<(String, String)>,
+    pub rows: FactoryVecDeque<SelectorRow>,
 }
 
 pub struct SelectorInit {
@@ -63,10 +75,15 @@ pub struct SelectorInit {
     pub list: Vec<(String, String)>,
 }
 
+#[derive(Debug, Clone)]
+pub enum SelectorMsg {
+    Select(String),
+}
+
 #[relm4::component(pub)]
 impl SimpleComponent for Selector {
     type Init = SelectorInit;
-    type Input = ();
+    type Input = SelectorMsg;
     type Output = SelectorRowOutput;
 
     view! {
@@ -98,9 +115,9 @@ impl SimpleComponent for Selector {
 
         // add rows to the selector component's factory
         let group = gtk::ToggleButton::new();
-        init.list.into_iter().for_each(|(key, value)| {
+        init.list.clone().into_iter().for_each(|(key, value)| {
             rows.guard().push_back(SelectorRow {
-                is_default: init
+                active: init
                     .default
                     .clone()
                     .is_some_and(|default_value| default_value.eq(&value)),
@@ -115,11 +132,24 @@ impl SimpleComponent for Selector {
             sender.output(SelectorRowOutput::Select(index));
         }
 
-        let model = Selector { rows };
+        let model = Selector {
+            rows,
+            list: init.list,
+        };
 
         let rows_box = model.rows.widget();
 
         let widgets = view_output!();
         ComponentParts { model, widgets }
+    }
+    fn update(&mut self, message: Self::Input, _sender: ComponentSender<Self>) {
+        match message {
+            SelectorMsg::Select(key) => {
+                self.list
+                    .iter()
+                    .position(|(k, _)| key == *k)
+                    .map(|index| self.rows.send(index, SelectorRowMsg::Select(true)));
+            }
+        }
     }
 }
