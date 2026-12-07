@@ -1,4 +1,5 @@
-use crate::modules::disk::{self, GiB};
+use crate::is_disk_busy;
+use crate::modules::disk;
 use crate::ui::list::list_model::ListItemMsgGeneric;
 use crate::ui::partitions::advanced::add_partition_dialog::AddPartitionDialogOutput;
 use crate::ui::partitions::advanced::{LinuxFsUI, to_disko_str_ui};
@@ -76,7 +77,7 @@ impl FactoryComponent for AdvancedDiskGroup {
                         set_spacing: 6,
                         set_margin_bottom: 6,
                         gtk::Label {
-                            set_text: &self.brand_name.as_ref().map_or_else(|| self.name.clone(), |brand_name| { brand_name.to_owned() }) ,
+                            set_text: &self.brand_name.as_ref().map_or_else(|| self.name.clone(), String::to_owned) ,
                             set_margin_all: 6,
                             add_css_class: "heading"
                         },
@@ -122,6 +123,7 @@ impl FactoryComponent for AdvancedDiskGroup {
                                     #[watch]
                                     set_icon_name: "value-increase",
                                     add_css_class: "circular",
+                                    set_sensitive: !is_disk_busy(&self.name),
                                     connect_clicked[sender] => move |_| {
                                         sender.input(AdvancedDiskGroupMsg::AddPartitionDialog);
                                     }
@@ -135,12 +137,14 @@ impl FactoryComponent for AdvancedDiskGroup {
                         #[watch]
                         set_visible: !self.partitions.is_empty(),
                         set_hexpand: true,
+                        set_sensitive: !is_disk_busy(&self.name),
                         set_selection_mode: gtk::SelectionMode::None,
                         add_css_class: "boxed-list",
                     },
                     gtk::ListBox {
                         #[watch]
                         set_visible: self.partitions.is_empty(),
+                        set_sensitive: !is_disk_busy(&self.name),
                         add_css_class: "boxed-list",
                         adw::ActionRow {
                             set_title: &gettext("Free space"),

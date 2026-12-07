@@ -1,3 +1,4 @@
+use crate::is_disk_busy;
 use crate::{
     ui::partitions::partition_page::{PARTITION_BROKER, PartitionMsg},
     utils::i18n::i18n_f,
@@ -27,9 +28,9 @@ impl FactoryComponent for WholeDisk {
             #[watch]
             // Translators: Do NOT translate the '{}'
             // The string reads "{/dev/sdX} (20 GB minimum needed)" indicating that the given disk is not large enough
-            set_subtitle: &if self.size >= 21_474_836_480  { size::Size::from_bytes(self.size).to_string() } else { i18n_f("{} (20 GB minimum needed)", &[&size::Size::from_bytes(self.size).to_string()]) },
+            set_subtitle: &if self.size >= 20 * 1024u64.pow(3)  { size::Size::from_bytes(self.size).to_string() } else { i18n_f("{} (20 GB minimum needed)", &[&size::Size::from_bytes(self.size).to_string()]) },
             set_activatable: true,
-            set_sensitive: self.size >= 21_474_836_480, // 20GB
+            set_sensitive: self.size >= 20 * 1024u64.pow(3) && !is_disk_busy(&self.name), // 20GB
             #[name(checkbtn)]
             add_suffix = &gtk::CheckButton {
                 set_group: Some(&self.group),
@@ -39,6 +40,9 @@ impl FactoryComponent for WholeDisk {
                     }
                 }
             },
+            // TODO: Display tooltip why this disk cannot be selected.
+            // Example: https://gitlab.gnome.org/Teams/Design/os-mockups/-/blob/master/installer/installer-disk-selection.png?ref_type=heads
+            // add_suffix = &gtk::Box {},
             connect_activated[checkbtn, name = self.name.to_string(), id_path = self.id_path.to_string(), size = self.size] => move |_| {
                 checkbtn.set_active(true);
                 PARTITION_BROKER.send(PartitionMsg::SetFullDisk(name.to_string(), id_path.to_string(), size));
