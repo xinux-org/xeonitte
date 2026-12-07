@@ -2,7 +2,6 @@ use relm4::factory::{DynamicIndex, FactoryComponent, FactorySender, FactoryVecDe
 use relm4::{ComponentParts, ComponentSender, SimpleComponent};
 use relm4::{adw, adw::prelude::*, gtk};
 use std::convert::identity;
-use vte::gtk::ScrolledWindow;
 
 #[derive(Debug)]
 pub struct SelectorRow {
@@ -67,7 +66,7 @@ impl FactoryComponent for SelectorRow {
 
 #[derive(Debug)]
 pub struct Selector {
-    // works like key value
+    // Works like key value. Since it can be sorted and insertion order is available, it is superior to hashmap
     pub list: Vec<(String, String)>,
     pub rows: FactoryVecDeque<SelectorRow>,
     pub vadjustment: gtk::Adjustment,
@@ -81,7 +80,7 @@ pub struct SelectorInit {
 #[derive(Debug, Clone)]
 pub enum SelectorMsg {
     Select(String),
-    ScrollTo(f64),
+    ScrollTo(u32),
 }
 
 #[relm4::component(pub)]
@@ -137,12 +136,10 @@ impl SimpleComponent for Selector {
             sender.output(SelectorRowOutput::Select(index));
         }
 
-        let vadjusment = gtk::Adjustment::new(0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
-
         let model = Selector {
             rows,
-            vadjustment: vadjusment,
             list: init.list,
+            vadjustment: gtk::Adjustment::new(0.0, 0.0, 0.0, 0.0, 0.0, 0.0),
         };
 
         let rows_box = model.rows.widget();
@@ -155,8 +152,6 @@ impl SimpleComponent for Selector {
 
         widgets.scroll.set_vadjustment(Some(&model.vadjustment));
 
-        sender.input(SelectorMsg::ScrollTo(5.0));
-
         ComponentParts { model, widgets }
     }
 
@@ -165,12 +160,13 @@ impl SimpleComponent for Selector {
             SelectorMsg::Select(key) => {
                 self.list.iter().position(|(k, _)| key == *k).map(|index| {
                     self.rows.send(index, SelectorRowMsg::Select(true));
-                    sender.input(SelectorMsg::ScrollTo((index as u32).into()));
+                    sender.input(SelectorMsg::ScrollTo(index as u32));
                 });
             }
             SelectorMsg::ScrollTo(index) => {
                 // substract 4.5 because the box is able to show 8 rows at once
-                self.vadjustment.set_value((index - 4.5) * 50.0);
+                // so the item is placed at the center when scroll ends
+                self.vadjustment.set_value((index as f64 - 4.5) * 50.0);
             }
         }
     }
