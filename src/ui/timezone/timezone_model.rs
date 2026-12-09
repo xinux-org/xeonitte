@@ -14,7 +14,6 @@ pub struct TimeZoneModel {
     timezones: Vec<(String, Vec<(String, TimeZone)>)>,
     language: Option<String>,
     country: Option<String>,
-    showall: bool,
     selectiongroup: gtk::CheckButton,
     selected: Option<String>,
     expanders: Vec<adw::ExpanderRow>,
@@ -26,7 +25,6 @@ pub struct TimeZoneModel {
 
 #[derive(Debug)]
 pub enum TimeZoneMsg {
-    ToggleShowall,
     SetSelected(Option<String>),
     SetCountry(Option<String>),
     SetTime(String),
@@ -85,11 +83,6 @@ impl SimpleComponent for TimeZoneModel {
         let selected = gnome_desktop::WallClock::new()
             .timezone()
             .map(|x| x.identifier().to_string());
-
-        // if ["UTC", "CET", "Etc/GMT+12"].contains(&selected.as_ref().unwrap().as_str()) {
-        //     selected = Some("America/New_York".to_string());
-        // }
-        // debug!("Selected timezone: {:?}", selected);
 
         let mut timezones: HashMap<String, Vec<(String, TimeZone)>> = HashMap::new();
         for tz in y.get(2..).unwrap() {
@@ -153,7 +146,6 @@ impl SimpleComponent for TimeZoneModel {
             language: Some("en".to_string()),
             country: Some("us".to_string()),
             timezones: tzvec,
-            showall: true,
             selected,
             selectiongroup: gtk::CheckButton::new(),
             expanders: vec![],
@@ -207,14 +199,6 @@ impl SimpleComponent for TimeZoneModel {
             TimeZoneMsg::CheckSelected => {
                 trace!("TimeZoneMsg::CheckSelected {}", self.selected.is_some());
                 let _ = sender.output(AppMsg::SetCanGoForward(self.selected.is_some()));
-            }
-            TimeZoneMsg::ToggleShowall => {
-                if !self.showall {
-                    for expander in &self.expanders {
-                        expander.set_expanded(false);
-                    }
-                }
-                self.showall = !self.showall;
             }
             TimeZoneMsg::SetTime(time) => {
                 if time != self.time {
