@@ -1,40 +1,40 @@
 {
   disko.devices = {
-      disk = {
-        ata-Samsung_990_EVO_500GB_MAIN = {
-          content = {
-            partitions = {
-              ESP = {
-                content = {
-                  format = "vfat";
-                  mountOptions = [
-                    "umask=0077"
-                  ];
-                  mountpoint = "/boot";
-                  type = "filesystem";
-                };
-                label = "ESP";
-                size = "2G";
-                type = "EF00";
+    disk = {
+      ata-Samsung_990_EVO_500GB_MAIN = {
+        content = {
+          partitions = {
+            ESP = {
+              content = {
+                format = "vfat";
+                mountOptions = [
+                  "umask=0077"
+                ];
+                mountpoint = "/boot";
+                type = "filesystem";
               };
-              btrfs = {
-                content = {
-                  mountOptions = [
-                    "noatime"
-                  ];
-                  mountpoint = "/";
-                  type = "btrfs";
-                };
-                label = "btrfs";
-                size = "100%";
-                type = "8300";
-              };
+              label = "ESP";
+              size = "2G";
+              type = "EF00";
             };
-            type = "gpt";
+            btrfs = {
+              content = {
+                mountOptions = [
+                  "noatime"
+                ];
+                mountpoint = "/";
+                type = "btrfs";
+              };
+              label = "btrfs";
+              size = "100%";
+              type = "8300";
+            };
           };
-          device = "/dev/disk/by-id/ata-Samsung_990_EVO_500GB_MAIN";
-          type = "disk";
+          type = "gpt";
         };
+        device = "/dev/disk/by-id/ata-Samsung_990_EVO_500GB_MAIN";
+        type = "disk";
       };
     };
+  };
 }

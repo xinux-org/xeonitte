@@ -24,7 +24,7 @@
                   type = "swap";
                 };
                 name = "cryptswap";
-                passwordFile = "/run/xeonitte-luks.key";
+                passwordFile = "/tmp/secret.key";
                 settings = {
                   allowDiscards = true;
                 };
@@ -42,7 +42,7 @@
                   type = "filesystem";
                 };
                 name = "crypted";
-                passwordFile = "/run/xeonitte-luks.key";
+                passwordFile = "/tmp/secret.key";
                 settings = {
                   allowDiscards = true;
                 };
