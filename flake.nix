@@ -1,23 +1,193 @@
 {
   inputs = {
-    nixpkgs.url = "git+https://git.oss.uzinfocom.uz/xinux/nixpkgs?ref=nixos-unstable&shallow=1";
-    treefmt-nix.url = "github:numtide/treefmt-nix";
-    git-hooks.url = "github:cachix/git-hooks.nix";
+    crane.url = "git+https://git.oss.uzinfocom.uz/mirrors/crane?ref=master&shallow=1";
 
-    xinux-lib = {
-      url = "git+https://git.oss.uzinfocom.uz/xinux/lib?ref=main&shallow=1";
+    nixpkgs.url = "git+https://git.oss.uzinfocom.uz/xinux/nixpkgs?ref=nixos-unstable&shallow=1";
+
+    flake-parts = {
+      url = "git+https://git.oss.uzinfocom.uz/mirrors/flake-parts.git?ref=main&shallow=1";
+      inputs.nixpkgs-lib.follows = "nixpkgs";
+    };
+
+    treefmt-nix = {
+      url = "git+https://git.oss.uzinfocom.uz/mirrors/treefmt-nix.git?ref=main&shallow=1";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
+    git-hooks = {
+      url = "git+https://git.oss.uzinfocom.uz/mirrors/git-hooks.nix.git?ref=master&shallow=1";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };
 
   outputs =
+    inputs@{ crane, flake-parts, ... }:
+    flake-parts.lib.mkFlake { inherit inputs; } {
+      systems = [
+        "x86_64-linux"
+        "aarch64-linux"
+      ];
 
-    inputs:
-    inputs.xinux-lib.mkFlake {
-      inherit inputs;
-      alias.packages.default = "xeonitte";
-      alias.shells.default = "xeonitte";
-      src = ./.;
-      hydraJobs = inputs.self.packages.x86_64-linux;
+      imports = with inputs; [
+        git-hooks.flakeModule
+        treefmt-nix.flakeModule
+        flake-parts.flakeModules.easyOverlay
+      ];
+
+      perSystem =
+        {
+          lib,
+          pkgs,
+          config,
+          ...
+        }:
+        let
+          craneLib = crane.mkLib pkgs;
+
+          baseArgs = {
+            strictDeps = true;
+            src = lib.cleanSourceWith {
+              src = ./.;
+              name = "source";
+              filter =
+                path: type:
+                builtins.match ".*\.rs\.in$" path != null
+                || builtins.match ".*locale_codes\.txt$" path != null
+                || (craneLib.filterCargoSources path type);
+            };
+          };
+
+          cargoVendorDir = craneLib.vendorCargoDeps (
+            baseArgs
+            // {
+              # TODO: deprecate distinst crate.
+              overrideVendorGitCheckout =
+                ps: drv:
+                if lib.any (p: lib.hasPrefix "git+https://git.oss.uzinfocom.uz/xinux/distinst" p.source) ps then
+                  drv.overrideAttrs (oldAttrs: {
+                    postPatch =
+                      let
+                        paths = [
+                          "cli"
+                          "ffi"
+                          "crates/hardware"
+                          "crates/os-detect"
+                          "crates/fstab-generate"
+                        ];
+                      in
+                      lib.concatStringsSep "\n" (
+                        lib.map (path: ''
+                          substituteInPlace ${path}/Cargo.toml \
+                            --replace-fail "readme = \"README.md\"" ""
+                        '') paths
+                      );
+                  })
+                else
+                  drv;
+            }
+          );
+
+          commonArgs = baseArgs // {
+            nativeBuildInputs = with pkgs; [
+              pkg-config
+              rustPlatform.bindgenHook
+            ];
+
+            buildInputs = with pkgs; [
+              gtk4
+              glib
+              clang
+              cairo
+              pango
+              parted
+              dbus.dev
+              vte-gtk4
+              gdk-pixbuf
+              libadwaita
+              systemd.dev
+              libgweather
+              gnome-desktop
+            ];
+
+            inherit cargoVendorDir;
+          };
+
+          cargoArtifacts = craneLib.buildDepsOnly commonArgs;
+        in
+        {
+          pre-commit.settings.hooks.treefmt.enable = true;
+
+          overlayAttrs = { inherit (config.packages) xeonitte; };
+
+          packages = {
+            default = config.packages.xeonitte;
+            xeonitte = pkgs.callPackage ./nix/package.nix { };
+          };
+
+          checks = {
+            clippy = craneLib.cargoClippy (
+              commonArgs
+              // {
+                inherit cargoArtifacts;
+
+                postPatch = ''
+                  substitute src/config.rs.in src/config.rs \
+                    --replace-fail '@APP_ID@' '"uz.xinux.Xeonitte"' \
+                    --replace-fail '@GETTEXT_PACKAGE@' '"xeonitte"' \
+                    --replace-fail '@LOCALEDIR@' '"${placeholder "out"}/share/locale"' \
+                    --replace-fail '@PKGDATADIR@' '"${placeholder "out"}/share/xeonitte"' \
+                    --replace-fail '@SYSCONFDIR@' '"${placeholder "out"}/etc"' \
+                    --replace-fail '@LIBEXECDIR@' '"${placeholder "out"}/libexec"' \
+                    --replace-fail '@PROFILE@' '""' \
+                    --replace-fail '@VERSION@' '"0.1.0"'
+                '';
+              }
+            );
+          };
+
+          devShells = {
+            default = config.devShells.xeonitte;
+            xeonitte = pkgs.mkShell {
+              inherit (config.pre-commit) shellHook;
+              inputsFrom = [ config.packages.xeonitte ];
+
+              packages = with pkgs; [
+                nixd
+                just
+                clippy
+                statix
+                deadnix
+                cargo-audit
+                rust-analyzer
+
+                dbus
+                bacon
+                parted
+                polkit
+                openssl
+                e2fsprogs
+                cryptsetup
+                dosfstools
+                util-linux
+              ];
+
+              RUST_SRC_PATH = "${pkgs.rustPlatform.rustLibSrc}";
+              PKG_CONFIG_PATH = "${pkgs.polkit.dev}/lib/pkgconfig";
+            };
+          };
+
+          treefmt = {
+            projectRootFile = "flake.nix";
+            programs.nixfmt.enable = true;
+            programs.rustfmt.enable = true;
+            settings.global.excludes = [ "config/**" ];
+          };
+        };
+
+      flake = { config, ... }: {
+        hydraJobs = config.packages.x86_64-linux;
+
+        nixosModules.xeonitte = ./nix/module.nix;
+      };
     };
 }

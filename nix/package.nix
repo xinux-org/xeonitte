@@ -37,11 +37,11 @@ stdenv.mkDerivation {
   pname = "xeonitte";
   version = "0.1.0";
 
-  src = [ ../.. ];
+  src = [ ../. ];
 
   cargoDeps = rustPlatform.fetchCargoVendor {
-    src = ../..;
-    hash = "sha256-T7OcrvGfhq3sDXjHFLGqOSzigEOWYBk2RZhKzJmKLLw=";
+    src = ../.;
+    hash = "sha256-QPp4fDyPPjltjP1wWy/rkM3OZKrl4WX4N9m/tIevbOE=";
   };
 
   nativeBuildInputs = [

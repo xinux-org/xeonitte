@@ -1,8 +1,7 @@
 {
-  options,
-  config,
   lib,
   pkgs,
+  config,
   ...
 }:
 
@@ -11,7 +10,7 @@ let
   cfg = config.xeonitte;
   xeonitte-autostart = pkgs.makeAutostartItem {
     name = "uz.xinux.Xeonitte";
-    package = pkgs.internal.xeonitte;
+    package = pkgs.xeonitte;
   };
 in
 {
@@ -19,14 +18,14 @@ in
     enable = mkEnableOption "Enable Xeonitte Installer";
     config = mkOption {
       type = path;
-      default = "${pkgs.internal.xeonitte}/etc/xeonitte";
+      default = "${pkgs.xeonitte}/etc/xeonitte";
       description = "Xeonitte configuration location";
     };
   };
 
   config = mkIf cfg.enable {
     environment.systemPackages = with pkgs; [
-      internal.xeonitte
+      xeonitte
       xeonitte-autostart
     ];
     environment.etc."xeonitte".source = cfg.config;
