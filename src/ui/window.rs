@@ -22,7 +22,6 @@ use crate::{
             NixValue, Partition, PartitionContent, Swap, canonical, luks_encrypted,
         },
         flow::{BRANDING, Choice, DISTRO_NAME, Flow, INTERNET_CHECK_URL, Step},
-        i18n::{i18n, i18n_f},
         install::{InstallAsyncModel, InstallAsyncMsg},
         language::{get_country, get_lang},
         report::ErrorPhase,

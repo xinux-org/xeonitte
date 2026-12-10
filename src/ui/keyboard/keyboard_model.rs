@@ -62,59 +62,126 @@ impl SimpleComponent for KeyboardModel {
                     set_margin_all: 20,
                     gtk::Label {
                         #[watch]
-                        set_label: &gettext("Keyboard Layout"),
-                        add_css_class: "title-1"
+                        set_label: &gettext("Want to add a second keyboard layout?"),
+                        add_css_class: "title-1",
                     },
-                    gtk::ListBox {
-                        add_css_class: "boxed-list",
-                        set_selection_mode: gtk::SelectionMode::None,
-                        adw::EntryRow {
-                            #[watch]
-                            set_title: &gettext("Test the Keyboard Layout"),
-                        }
-                    },
-                    #[name(kbdstack)]
-                    if model.showall {
-                        #[local_ref]
-                        kbdbox -> gtk::ListBox {
-                            add_css_class: "boxed-list",
-                            set_selection_mode: gtk::SelectionMode::None,
-                        }
-                    } else {
-                        #[local_ref]
-                        shortkbdbox -> gtk::ListBox {
-                            add_css_class: "boxed-list",
-                            set_selection_mode: gtk::SelectionMode::None,
-                            connect_row_activated[sender] => move |_, row| {
-                                row
-                                    .child()
-                                    .and_then(|w| w.downcast::<gtk::Box>().ok())
-                                    .and_then(|b| b.last_child())
-                                    .and_then(|w| w.downcast::<gtk::CheckButton>().ok())
-                                    .map_or_else(
-                                        || {
-                                            sender.output(AppMsg::error(
-                                                ErrorPhase::Setup,
-                                                "Keyboard check button widget not found",
-                                            ));
-                                        }, |checkbutton| {
-                                            checkbutton.set_active(true);
-                                        }
-                                    );
+                    gtk::Box {
+                        adw::Clamp {
+                            set_maximum_size: 210,
+                            set_height_request: 150,
+                            set_hexpand: true,
+                            set_valign: gtk::Align::Center,
+                            gtk::Box {
+                                add_css_class: "card",
+                                set_halign: gtk::Align::Fill,
+                                gtk::Overlay {
+                                    set_hexpand: true,
+                                    gtk::Box{
+                                        set_halign: gtk::Align::Center,
+                                        set_valign: gtk::Align::Center,
+                                        gtk::Box {
+                                            set_orientation: gtk::Orientation::Vertical,
+                                            gtk::Button {
+                                                set_can_target: false,
+                                                add_css_class: "flat",
+                                                gtk::Image {
+                                                    set_pixel_size: 64,
+                                                    set_icon_name: "org.gnome.Settings-keyboard-symbolic".into(),
+                                                }
+                                            },
+                                            gtk::Label {
+                                                set_text: "English",
+                                            },
+                                        },
+                                    },
+                                    add_overlay = &gtk::Button {
+                                        set_icon_name: "user-trash",
+                                        add_css_class: "circular",
+                                        set_margin_all: 8,
+                                        set_halign: gtk::Align::End,
+                                        set_valign: gtk::Align::Start,
+                                    }
+                                }
                             },
-                        }
-                    },
-                    gtk::Button {
-                        add_css_class: "pill",
-                        set_halign: gtk::Align::Center,
-                        #[watch]
-                        set_label: &if model.showall { gettext("Show less") } else { gettext("Show all") },
-                        connect_clicked[sender] => move |_| {
-                            sender.input(KeyboardMsg::ToggleShowall);
-                            sender.input(KeyboardMsg::SetSelected(None));
-                        }
-                    }
+                        },
+                        adw::Clamp {
+                            set_maximum_size: 210,
+                            set_height_request: 150,
+                            set_hexpand: true,
+                            set_valign: gtk::Align::Center,
+                            gtk::Button {
+                                add_css_class: "card",
+                                set_halign: gtk::Align::Fill,
+                                gtk::Box {
+                                    set_orientation: gtk::Orientation::Vertical,
+                                    set_halign: gtk::Align::Center,
+                                    set_valign: gtk::Align::Center,
+                                    set_hexpand: true,
+                                    gtk::Button {
+                                        add_css_class: "flat",
+                                        set_can_target: false,
+                                        gtk::Image {
+                                            set_pixel_size: 68,
+                                            set_icon_name: "value-increase".into(),
+                                        }
+                                    },
+                                    gtk::Label {
+                                        set_text: "Add another layout",
+                                    },
+                                },
+                           }
+                        },
 
+                    },
+                    // gtk::ListBox {
+                    //     add_css_class: "boxed-list",
+                    //     set_selection_mode: gtk::SelectionMode::None,
+                    //     adw::EntryRow {
+                    //         #[watch]
+                    //         set_title: &gettext("Test the Keyboard Layout"),
+                    //     }
+                    // },
+                    // #[name(kbdstack)]
+                    // if model.showall {
+                    //     #[local_ref]
+                    //     kbdbox -> gtk::ListBox {
+                    //         add_css_class: "boxed-list",
+                    //         set_selection_mode: gtk::SelectionMode::None,
+                    //     }
+                    // } else {
+                    //     #[local_ref]
+                    //     shortkbdbox -> gtk::ListBox {
+                    //         add_css_class: "boxed-list",
+                    //         set_selection_mode: gtk::SelectionMode::None,
+                    //         connect_row_activated[sender] => move |_, row| {
+                    //             row
+                    //                 .child()
+                    //                 .and_then(|w| w.downcast::<gtk::Box>().ok())
+                    //                 .and_then(|b| b.last_child())
+                    //                 .and_then(|w| w.downcast::<gtk::CheckButton>().ok())
+                    //                 .map_or_else(
+                    //                     || {
+                    //                         sender.output(AppMsg::error(
+                    //                             ErrorPhase::Setup,
+                    //                             "Keyboard check button widget not found",
+                    //                         ));
+                    //                     }, |checkbutton| {
+                    //                         checkbutton.set_active(true);
+                    //                     }
+                    //                 );
+                    //         },
+                    //     }
+                    // },
+                    // gtk::Button {
+                    //     add_css_class: "pill",
+                    //     set_halign: gtk::Align::Center,
+                    //     #[watch]
+                    //     set_label: &if model.showall { gettext("Show less") } else { gettext("Show all") },
+                    //     connect_clicked[sender] => move |_| {
+                    //         sender.input(KeyboardMsg::ToggleShowall);
+                    //         sender.input(KeyboardMsg::SetSelected(None));
+                    //     }
+                    // }
                 }
             }
         }
@@ -291,7 +358,7 @@ impl SimpleComponent for KeyboardModel {
         }
 
         let widgets = view_output!();
-        widgets.kbdstack.set_vhomogeneous(false);
+        // widgets.kbdstack.set_vhomogeneous(false);
         model.shortkbdbox = shortkbdbox;
 
         ComponentParts { model, widgets }
