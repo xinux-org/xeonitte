@@ -66,73 +66,65 @@ impl SimpleComponent for KeyboardModel {
                         add_css_class: "title-1",
                     },
                     gtk::Box {
-                        adw::Clamp {
-                            set_maximum_size: 210,
+                        set_spacing: 32,
+                        set_halign: gtk::Align::Center,
+                        gtk::Box {
+                            add_css_class: "card",
+                            set_halign: gtk::Align::Fill,
                             set_height_request: 150,
-                            set_hexpand: true,
-                            set_valign: gtk::Align::Center,
-                            gtk::Box {
-                                add_css_class: "card",
-                                set_halign: gtk::Align::Fill,
-                                gtk::Overlay {
-                                    set_hexpand: true,
-                                    gtk::Box{
-                                        set_halign: gtk::Align::Center,
-                                        set_valign: gtk::Align::Center,
-                                        gtk::Box {
-                                            set_orientation: gtk::Orientation::Vertical,
-                                            gtk::Button {
-                                                set_can_target: false,
-                                                add_css_class: "flat",
-                                                gtk::Image {
-                                                    set_pixel_size: 64,
-                                                    set_icon_name: "org.gnome.Settings-keyboard-symbolic".into(),
-                                                }
-                                            },
-                                            gtk::Label {
-                                                set_text: "English",
-                                            },
-                                        },
-                                    },
-                                    add_overlay = &gtk::Button {
-                                        set_icon_name: "user-trash",
-                                        add_css_class: "circular",
-                                        set_margin_all: 8,
-                                        set_halign: gtk::Align::End,
-                                        set_valign: gtk::Align::Start,
-                                    }
-                                }
-                            },
-                        },
-                        adw::Clamp {
-                            set_maximum_size: 210,
-                            set_height_request: 150,
-                            set_hexpand: true,
-                            set_valign: gtk::Align::Center,
-                            gtk::Button {
-                                add_css_class: "card",
-                                set_halign: gtk::Align::Fill,
-                                gtk::Box {
-                                    set_orientation: gtk::Orientation::Vertical,
+                            set_width_request: 210,
+                            gtk::Overlay {
+                                set_hexpand: true,
+                                gtk::Box{
                                     set_halign: gtk::Align::Center,
                                     set_valign: gtk::Align::Center,
-                                    set_hexpand: true,
-                                    gtk::Button {
-                                        add_css_class: "flat",
-                                        set_can_target: false,
-                                        gtk::Image {
-                                            set_pixel_size: 68,
-                                            set_icon_name: "value-increase".into(),
-                                        }
-                                    },
-                                    gtk::Label {
-                                        set_text: "Add another layout",
+                                    gtk::Box {
+                                        set_orientation: gtk::Orientation::Vertical,
+                                        gtk::Button {
+                                            set_can_target: false,
+                                            add_css_class: "flat",
+                                            gtk::Image {
+                                                set_pixel_size: 64,
+                                                set_icon_name: "org.gnome.Settings-keyboard-symbolic".into(),
+                                            }
+                                        },
+                                        gtk::Label {
+                                            set_text: "English",
+                                        },
                                     },
                                 },
-                           }
+                                add_overlay = &gtk::Button {
+                                    set_icon_name: "user-trash",
+                                    add_css_class: "circular",
+                                    set_margin_all: 8,
+                                    set_halign: gtk::Align::End,
+                                    set_valign: gtk::Align::Start,
+                                }
+                            }
                         },
-
-                    },
+                        gtk::Button {
+                             add_css_class: "card",
+                             set_halign: gtk::Align::Fill,
+                             set_height_request: 150,
+                             set_width_request: 210,
+                             gtk::Box {
+                                 set_orientation: gtk::Orientation::Vertical,
+                                 set_halign: gtk::Align::Center,
+                                 set_valign: gtk::Align::Center,
+                                 set_hexpand: true,
+                                 gtk::Button {
+                                     add_css_class: "flat",
+                                     set_can_target: false,
+                                     gtk::Image {
+                                         set_pixel_size: 68,
+                                         set_icon_name: "value-increase".into(),
+                                     }
+                                 },
+                                 gtk::Label {
+                                     set_text: "Add another layout",
+                                 },
+                             },
+                        },                    },
                     // gtk::ListBox {
                     //     add_css_class: "boxed-list",
                     //     set_selection_mode: gtk::SelectionMode::None,
