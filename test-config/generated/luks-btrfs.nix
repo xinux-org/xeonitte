@@ -56,7 +56,7 @@
                   type = "btrfs";
                 };
                 name = "cryptbtrfs";
-                passwordFile = "/run/xeonitte-luks.key";
+                passwordFile = "/tmp/secret.key";
                 settings = {
                   allowDiscards = true;
                 };

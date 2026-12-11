@@ -1,18 +1,27 @@
 {
   inputs = {
     nixpkgs.url = "git+https://git.oss.uzinfocom.uz/xinux/nixpkgs?ref=nixos-unstable&shallow=1";
+
     disko = {
       url = "git+https://git.oss.uzinfocom.uz/mirrors/disko?ref=master&shallow=1";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };
 
-  outputs = { self, nixpkgs, disko }:
+  outputs =
+    {
+      disko,
+      nixpkgs,
+      ...
+    }:
     let
-      pkgs = nixpkgs.legacyPackages.x86_64-linux;
+      pkgs = import nixpkgs { system = "x86_64-linux"; };
+
       diskoLib = pkgs.callPackage "${disko}/lib" {
-        makeTest   = import (pkgs.path + "/nixos/tests/make-test-python.nix");
-        eval-config = import (pkgs.path + "/nixos/lib/eval-config.nix");
+        lib = nixpkgs.lib;
+        eval-config = import "${nixpkgs}/nixos/lib/eval-config.nix";
+        qemu-common = import "${nixpkgs}/nixos/lib/qemu-common.nix";
+        makeTest = import "${nixpkgs}/nixos/tests/make-test-python.nix";
       };
     in
     {

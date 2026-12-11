@@ -30,7 +30,7 @@
                   type = "filesystem";
                 };
                 name = "crypted";
-                passwordFile = "/run/xeonitte-luks.key";
+                passwordFile = "/tmp/secret.key";
                 settings = {
                   allowDiscards = true;
                 };
