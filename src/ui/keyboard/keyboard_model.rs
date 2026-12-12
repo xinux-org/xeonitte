@@ -1,3 +1,4 @@
+use crate::ui::keyboard::dialog::{DIALOG_BROKER, Dialog, DialogMsg};
 use crate::ui::{templates::base::BaseSeparator, window::AppMsg};
 use crate::utils::report::ErrorPhase;
 use adw::prelude::*;
@@ -5,6 +6,7 @@ use gettextrs::gettext;
 use gnome_desktop::{self, XkbInfo, XkbInfoExt};
 use log::trace;
 use relm4::*;
+use std::convert::identity;
 use std::process::Command;
 
 const GIO_INPUT_SOURCES: &str = "org.gnome.desktop.input-sources";
@@ -32,6 +34,8 @@ pub struct KeyboardModel {
     shortkbdbox: gtk::ListBox,
     xkb: XkbInfo,
     keyboard_settings: gtk::gio::Settings,
+    #[tracker::no_eq]
+    dialog: Controller<Dialog>,
 }
 
 #[derive(Debug)]
@@ -40,13 +44,15 @@ pub enum KeyboardMsg {
     SetSelected(Option<String>),
     SetCountry(String, String),
     CheckSelected,
+    OpenDialog, // Close,
 }
 
 #[relm4::component(pub)]
-impl SimpleComponent for KeyboardModel {
+impl Component for KeyboardModel {
     type Input = KeyboardMsg;
     type Output = AppMsg;
     type Init = ();
+    type CommandOutput = ();
 
     view! {
         gtk::ScrolledWindow {
@@ -98,33 +104,40 @@ impl SimpleComponent for KeyboardModel {
                                     add_css_class: "circular",
                                     set_margin_all: 8,
                                     set_halign: gtk::Align::End,
+
                                     set_valign: gtk::Align::Start,
                                 }
                             }
                         },
                         gtk::Button {
-                             add_css_class: "card",
-                             set_halign: gtk::Align::Fill,
-                             set_height_request: 150,
-                             set_width_request: 210,
-                             gtk::Box {
-                                 set_orientation: gtk::Orientation::Vertical,
-                                 set_halign: gtk::Align::Center,
-                                 set_valign: gtk::Align::Center,
-                                 set_hexpand: true,
-                                 gtk::Button {
-                                     add_css_class: "flat",
-                                     set_can_target: false,
-                                     gtk::Image {
-                                         set_pixel_size: 68,
-                                         set_icon_name: "value-increase".into(),
-                                     }
-                                 },
-                                 gtk::Label {
-                                     set_text: "Add another layout",
-                                 },
-                             },
-                        },                    },
+                            add_css_class: "card",
+                            set_halign: gtk::Align::Fill,
+                            set_width_request: 210,
+                            set_height_request: 150,
+                            connect_clicked => move |_| {
+                                // DIALOG_BROKER.send(DialogMsg::Show);
+                                // model.dialog.widget().present(root);
+                                sender.input(KeyboardMsg::OpenDialog);
+                            },
+                            gtk::Box {
+                                set_orientation: gtk::Orientation::Vertical,
+                                set_halign: gtk::Align::Center,
+                                set_valign: gtk::Align::Center,
+                                set_hexpand: true,
+                                gtk::Button {
+                                    add_css_class: "flat",
+                                    set_can_target: false,
+                                    gtk::Image {
+                                        set_pixel_size: 68,
+                                        set_icon_name: "value-increase".into(),
+                                    }
+                                },
+                                gtk::Label {
+                                    set_text: "Add another layout",
+                                },
+                            },
+                        },
+                    },
                     // gtk::ListBox {
                     //     add_css_class: "boxed-list",
                     //     set_selection_mode: gtk::SelectionMode::None,
@@ -204,6 +217,9 @@ impl SimpleComponent for KeyboardModel {
             }
         }
         layoutvec.sort_by(|a, b| a.title.cmp(&b.title));
+        let dialog = Dialog::builder()
+            .launch_with_broker((), &DIALOG_BROKER)
+            .detach();
 
         let keyboard_settings = gtk::gio::Settings::new(GIO_INPUT_SOURCES);
         let mut model = KeyboardModel {
@@ -217,6 +233,7 @@ impl SimpleComponent for KeyboardModel {
             expanders: vec![],
             shortkbdbox: gtk::ListBox::new(),
             keyboard_settings,
+            dialog,
             tracker: 0,
         };
 
@@ -356,9 +373,15 @@ impl SimpleComponent for KeyboardModel {
         ComponentParts { model, widgets }
     }
 
-    fn update(&mut self, msg: Self::Input, sender: ComponentSender<Self>) {
+    fn update_with_view(
+        &mut self,
+        widgets: &mut Self::Widgets,
+        message: Self::Input,
+        sender: ComponentSender<Self>,
+        root: &Self::Root,
+    ) {
         self.reset();
-        match msg {
+        match message {
             KeyboardMsg::SetSelected(layout) => {
                 self.selectiongroup.set_active(layout.is_none());
                 sender.output(AppMsg::SetCanGoForward(layout.is_some()));
@@ -501,6 +524,10 @@ impl SimpleComponent for KeyboardModel {
                     rowbtn.set_active(Some(&layout.to_string()) == self.selected.as_ref());
                 }
             }
+            KeyboardMsg::OpenDialog => {
+                self.dialog.widget().present(root.into());
+            }
         }
     }
+    // fn update(&mut self, msg: Self::Input, sender: ComponentSender<Self>) {}
 }
