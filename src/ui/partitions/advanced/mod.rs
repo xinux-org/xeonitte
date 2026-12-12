@@ -113,3 +113,49 @@ pub fn to_disko_str_ui(size: String) -> String {
         .map(|l| size.replace(l, &format!(" {}B", l)))
         .unwrap_or(error)
 }
+
+#[derive(Debug, Clone, Copy)]
+pub enum SizeUnit {
+    MiB,
+    GiB,
+    TiB,
+}
+
+#[derive(Debug)]
+pub struct Size {
+    unit: SizeUnit,
+    size: u64,
+}
+
+impl SizeUnit {
+    fn mib_factor(self) -> u64 {
+        match self {
+            Self::MiB => 1,
+            Self::GiB => 1 << 10,
+            Self::TiB => 1 << 20,
+        }
+    }
+}
+
+impl std::fmt::Display for SizeUnit {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let s: &str = match self {
+            Self::MiB => "MiB",
+            Self::GiB => "GiB",
+            Self::TiB => "TiB",
+        };
+        write!(f, "{s}")
+    }
+}
+
+impl std::fmt::Display for Size {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{} {}", self.size, self.unit)
+    }
+}
+
+impl Size {
+    fn to_mib(&self) -> u64 {
+        self.size * self.unit.mib_factor()
+    }
+}

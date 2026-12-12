@@ -1,7 +1,9 @@
 use crate::is_disk_busy;
 use crate::modules::disk;
 use crate::ui::list::list_model::ListItemMsgGeneric;
-use crate::ui::partitions::advanced::add_partition_dialog::AddPartitionDialogOutput;
+use crate::ui::partitions::advanced::add_partition_dialog::{
+    AddPartitionDialogInit, AddPartitionDialogOutput,
+};
 use crate::ui::partitions::advanced::{LinuxFsUI, to_disko_str_ui};
 use crate::ui::partitions::partition_page::MOUNTPOINT_LIST;
 use crate::{
@@ -9,9 +11,7 @@ use crate::{
     ui::{
         list::list_model::ListItemMsg,
         partitions::advanced::{
-            add_partition_dialog::{
-                AddPartitionDialogInput, AddPartitionDialogModel, AddPartitionStackPage,
-            },
+            add_partition_dialog::{AddPartitionDialogInput, AddPartitionDialogModel},
             partition_row::{Partition, PartitionOut},
         },
     },
@@ -110,7 +110,7 @@ impl FactoryComponent for AdvancedDiskGroup {
                                 #[name = "free_space"]
                                 gtk::Label {
                                     #[watch]
-                                    set_text: &to_disko_str_ui(self.disk_layout.total_space::<disk::GiB>().to_disko_str()),
+                                    set_text: &to_disko_str_ui(self.disk_layout.free_space::<disk::GiB>().to_disko_str()),
                                 },
                             },
                             gtk::Box {
@@ -123,7 +123,8 @@ impl FactoryComponent for AdvancedDiskGroup {
                                     #[watch]
                                     set_icon_name: "value-increase",
                                     add_css_class: "circular",
-                                    set_sensitive: !is_disk_busy(&self.name),
+                                    #[watch]
+                                    set_sensitive: !is_disk_busy(&self.name) && self.disk_layout.free_space::<disk::MiB>().to_bytes() > 0,
                                     connect_clicked[sender] => move |_| {
                                         sender.input(AdvancedDiskGroupMsg::AddPartitionDialog);
                                     }
@@ -285,12 +286,9 @@ impl AdvancedDiskGroup {
         &mut self,
         sender: &FactorySender<Self>,
     ) -> Controller<AddPartitionDialogModel> {
-        let mut dialog_model = AddPartitionDialogModel {
+        let mut dialog_model = AddPartitionDialogInit {
             disk_layout: self.disk_layout.clone(),
-            creating_partition: self.creating_partition,
-            new_partition_size: self.new_partition_size,
-            size_adjustment_value: self.disk_layout.free_space::<MiB>().to_bytes() as f64,
-            stack_page: AddPartitionStackPage::default(),
+            free_space: self.disk_layout.free_space::<MiB>().to_bytes(),
             filesystem_list_factory: FactoryVecDeque::builder().launch_default().forward(
                 sender.input_sender(),
                 |msg: ListItemMsgGeneric<LinuxFsUI>| match msg {
@@ -305,11 +303,6 @@ impl AdvancedDiskGroup {
                     ListItemMsg::Deselect(id) => AdvancedDiskGroupMsg::MountpointDeSelect(id),
                 },
             ),
-            partition_disko: None,
-            linux_fs_ui: LinuxFsUI::Ext4,
-            mountpoint_list: vec![],
-            is_label_name_valid: false,
-            label_name: String::new(),
         };
 
         // filesystem widget components
