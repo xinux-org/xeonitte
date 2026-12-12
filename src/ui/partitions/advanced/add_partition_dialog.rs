@@ -426,7 +426,7 @@ impl Component for AddPartitionDialogModel {
                     LinuxFsUI::Swap => {
                         self.partition_disko = PartitionDef {
                             label: Some(self.label_name.clone()),
-                            size: PartitionSize::Gib(disk::Size::new(2)),
+                            size,
                             type_code: None,
                             content: Some(Content::Swap(SwapContent {
                                 resume_device: true,
