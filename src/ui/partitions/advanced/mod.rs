@@ -67,12 +67,12 @@ impl LinuxFsUI {
             Self::Ext4,
             Self::Btrfs,
             Self::Vfat,
+            Self::Swap,
             Self::Xfs,
             Self::F2fs,
             Self::Bcachefs,
             Self::Exfat,
             Self::Ntfs,
-            Self::Swap,
         ]
     }
 
