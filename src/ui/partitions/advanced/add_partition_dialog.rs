@@ -496,7 +496,6 @@ impl AddPartitionDialogModel {
         for choice in MOUNTPOINT_LIST.read().clone() {
             let item: ListItem = ListItem {
                 title: choice.to_owned(),
-                description: "description".into(),
                 group: group.clone(),
                 selected: false,
                 ..Default::default()
