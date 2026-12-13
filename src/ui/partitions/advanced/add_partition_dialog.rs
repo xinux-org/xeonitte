@@ -469,7 +469,6 @@ impl Component for AddPartitionDialogModel {
                 let new_max_size = max_size_in_mib / unit.mib_factor();
                 self.max_size = Size {
                     unit,
-
                     size: new_max_size,
                 };
 

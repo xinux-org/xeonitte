@@ -220,8 +220,8 @@ impl FactoryComponent for ListItem {
 
 // =========================================================
 pub trait WithIdAndTitle: std::fmt::Debug + Clone + 'static {
-    fn title(&self) -> String;
-    fn subtitle(&self) -> String;
+    fn title(&self) -> &'static str;
+    fn subtitle(&self) -> &'static str;
 }
 
 // Factory component that has generic input

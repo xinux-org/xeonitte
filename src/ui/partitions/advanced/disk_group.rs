@@ -39,7 +39,6 @@ pub enum AdvancedDiskGroupMsg {
     AddPartitionDialog,
     FileSystemSelect(LinuxFsUI),
     FileSystemDeSelect,
-    // Validate,
     NoOperation,
     MountpointSelect(String),
     MountpointDeSelect(String),
@@ -161,10 +160,6 @@ impl FactoryComponent for AdvancedDiskGroup {
     }
 
     fn init_model(disk: Self::Init, _index: &DynamicIndex, sender: FactorySender<Self>) -> Self {
-        // ALL_DISKS.subscribe(sender.input_sender(), |state| PartitionMsg::XXX {
-        //     system_packages: state.installed_system_packages.clone(),
-        //     user_packages: state.installed_user_packages.clone(),
-        // });
         let partitions = FactoryVecDeque::builder()
             .launch(gtk::ListBox::default())
             .forward(sender.input_sender(), |output| match output {
@@ -210,23 +205,23 @@ impl FactoryComponent for AdvancedDiskGroup {
                 }
             }
             AdvancedDiskGroupMsg::FileSystemSelect(id) => {
-                if let Some(dialog) = &self.add_partition_dialog {
-                    dialog.emit(AddPartitionDialogInput::SelectLinuxFs(id))
+                if let Some(d) = &self.add_partition_dialog {
+                    d.emit(AddPartitionDialogInput::SelectLinuxFs(id))
                 }
             }
             AdvancedDiskGroupMsg::FileSystemDeSelect => {
-                if let Some(dialog) = &self.add_partition_dialog {
-                    dialog.emit(AddPartitionDialogInput::DeSelectLinuxFs);
+                if let Some(d) = &self.add_partition_dialog {
+                    d.emit(AddPartitionDialogInput::DeSelectLinuxFs);
                 }
             }
             AdvancedDiskGroupMsg::MountpointSelect(id) => {
-                if let Some(dialog) = &self.add_partition_dialog {
-                    dialog.emit(AddPartitionDialogInput::MountpointSelect(id))
+                if let Some(d) = &self.add_partition_dialog {
+                    d.emit(AddPartitionDialogInput::MountpointSelect(id))
                 }
             }
             AdvancedDiskGroupMsg::MountpointDeSelect(id) => {
-                if let Some(dialog) = &self.add_partition_dialog {
-                    dialog.emit(AddPartitionDialogInput::MountpointDeSelect(id))
+                if let Some(d) = &self.add_partition_dialog {
+                    d.emit(AddPartitionDialogInput::MountpointDeSelect(id))
                 }
             }
             AdvancedDiskGroupMsg::NoOperation => {}

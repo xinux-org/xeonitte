@@ -35,8 +35,7 @@ impl LinuxFsUI {
             Self::Bcachefs => LinuxFs::Bcachefs,
             Self::Exfat => LinuxFs::Exfat,
             Self::Ntfs => LinuxFs::Ntfs,
-            Self::Vfat => LinuxFs::Ext4,
-            Self::Swap => LinuxFs::Ext4,
+            Self::Vfat | Self::Swap => unreachable!(),
         }
     }
     pub fn is_multi_selection(&self) -> bool {
@@ -92,12 +91,12 @@ impl LinuxFsUI {
 }
 
 impl WithIdAndTitle for LinuxFsUI {
-    fn title(&self) -> String {
-        self.as_str().to_string()
+    fn title(&self) -> &'static str {
+        self.as_str()
     }
 
-    fn subtitle(&self) -> String {
-        String::new()
+    fn subtitle(&self) -> &'static str {
+        ""
     }
 }
 
@@ -107,10 +106,15 @@ pub fn to_disko_str_ui(size: String) -> String {
         return error;
     }
 
-    // Example: 42M + B = 42 MB
+    // Examples:
+    // 1) 42M + B = 42 MB
+    // 2) 100% = 100%
     size.chars()
         .last()
-        .map(|l| size.replace(l, &format!(" {}B", l)))
+        .map(|l| match l {
+            l if l == "%".chars().next().unwrap() => size.replace(l, &format!("Remaining {}", l)),
+            _ => size.replace(l, &format!(" {}B", l)),
+        })
         .unwrap_or(error)
 }
 
