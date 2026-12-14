@@ -30,7 +30,7 @@ impl Disk {
             .filter(|d| {
                 d.is_disk()
                     && d.id.is_some()
-                    && (!d.name.contains("dm-") || !d.name.contains("zram"))
+                    && !(d.name.contains("dm-") || d.name.contains("zram"))
             })
             .map(|d| Disk {
                 name: d.name.clone(),
