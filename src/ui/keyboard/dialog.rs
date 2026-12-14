@@ -1,10 +1,10 @@
 use crate::ui::{
     keyboard::keyboard_model::KeyboardMsg,
-    welcome::selector::{Selector, SelectorInit, SelectorRowOutput},
+    welcome::selector::{Selector, SelectorInit, SelectorMsg, SelectorRowOutput},
 };
 use adw::prelude::*;
 use gettextrs::gettext;
-use relm4::{gtk::glib, *};
+use relm4::*;
 
 pub static DIALOG_BROKER: MessageBroker<DialogMsg> = MessageBroker::new();
 
@@ -16,8 +16,8 @@ pub struct Dialog {
 
 #[derive(Debug)]
 pub enum DialogMsg {
-    Show,
-    Hide,
+    ShowSearch(bool),
+    ToggleSearch,
 }
 
 #[relm4::component(pub)]
@@ -28,15 +28,39 @@ impl SimpleComponent for Dialog {
 
     view! {
         dialog =  adw::Dialog {
-            set_title: &gettext("List of used e-imzo websites"),
+            set_title: &gettext("List of keyboard layouts"),
             set_follows_content_size: true,
             set_presentation_mode: adw::DialogPresentationMode::Floating,
 
             #[wrap(Some)]
             set_child = &adw::ToolbarView {
-                add_top_bar = &adw::HeaderBar,
-                // #[wrap(Some)]
-                set_content = model.selector.widget().into(),
+                add_top_bar = &adw::HeaderBar {
+                    set_show_end_title_buttons: false,
+                    #[wrap(Some)]
+                    set_title_widget = &adw::WindowTitle {
+                        set_title: &gettext("Add new keyboard layout"),
+                    },
+                    pack_start = &gtk::Button {
+                        set_icon_name: "system-search",
+                        add_css_class: "circular",
+                        connect_clicked[sender] => move |_| {
+                            sender.input(DialogMsg::ToggleSearch);
+                        }
+                    },
+                    pack_end = &gtk::Button {
+                        set_label: &gettext("Add"),
+                        add_css_class: "suggested-action",
+                        connect_clicked[sender] => move |_| {
+                        }
+                    }
+                }
+
+                ,
+                #[wrap(Some)]
+                set_content = &gtk::Box {
+                    set_margin_all: 20,
+                    model.selector.widget(),
+                }
             }
         }
     }
@@ -50,6 +74,7 @@ impl SimpleComponent for Dialog {
             .launch(SelectorInit {
                 default: None,
                 list: vec![],
+                search_placeholder: Some("Search layouts".into()),
             })
             .forward(sender.output_sender(), move |msg| match msg {
                 SelectorRowOutput::Select(index) => KeyboardMsg::SetSelected(None),
@@ -65,8 +90,8 @@ impl SimpleComponent for Dialog {
 
     fn update(&mut self, msg: Self::Input, _sender: ComponentSender<Self>) {
         match msg {
-            DialogMsg::Show => self.visible = true,
-            DialogMsg::Hide => self.visible = false,
+            DialogMsg::ToggleSearch => self.selector.emit(SelectorMsg::ToggleSearch),
+            DialogMsg::ShowSearch(bool) => self.selector.emit(SelectorMsg::ShowSearch(bool)),
         }
     }
 }

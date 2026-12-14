@@ -54,24 +54,51 @@ impl FactoryComponent for SelectorRow {
 
 #[derive(Debug)]
 pub struct Selector {
+    search_text: Option<String>,
+    search_placeholder: Option<String>,
+    show_search: bool,
     rows: FactoryVecDeque<SelectorRow>,
 }
 
 pub struct SelectorInit {
     pub default: Option<usize>,
     pub list: Vec<String>,
+    pub search_placeholder: Option<String>,
+}
+
+#[derive(Debug)]
+pub enum SelectorMsg {
+    Search(String),
+    ShowSearch(bool),
+    ToggleSearch,
 }
 
 #[relm4::component(pub)]
 impl SimpleComponent for Selector {
     type Init = SelectorInit;
-    type Input = ();
+    type Input = SelectorMsg;
     type Output = SelectorRowOutput;
 
     view! {
         adw::PreferencesGroup {
+            gtk::Revealer {
+                #[watch]
+                set_reveal_child: model.search_text.is_some() || model.show_search,
+                set_transition_type: gtk::RevealerTransitionType::SlideDown,
+                gtk::Entry {
+                    set_margin_bottom: 12,
+                    set_placeholder_text: model.search_placeholder.as_deref(),
+                    connect_changed[sender] => move |component| {
+                        sender.input(SelectorMsg::Search(component.text().to_string()));
+                    }
+                }
+                // #[local_ref]
+                // search_bar -> gtk::SearchBar {
+                    // margin_all: 40
+                // },
+            },
             gtk::ScrolledWindow {
-                set_height_request: 391,
+                set_vexpand: true,
                 add_css_class: "rounded-scroll",
 
                 #[local_ref]
@@ -110,11 +137,35 @@ impl SimpleComponent for Selector {
             sender.output(SelectorRowOutput::Select(index));
         }
 
-        let model = Selector { rows };
+        let search = gtk::SearchEntry::new();
+
+        search.set_hexpand(true);
+        let search_bar = gtk::SearchBar::new();
+        search_bar.set_child(Some(&search));
+        search_bar.connect_entry(&search);
+        // search_bar.connect
+        // search_bar.set_key_capture_widget(Some(&window));
+        // search_bar.set_search_mode(true);
+        // search_bar.set_show_close_button(false);
+
+        let model = Selector {
+            search_text: None,
+            show_search: false,
+            search_placeholder: init.search_placeholder,
+            rows,
+        };
 
         let rows_box = model.rows.widget();
 
         let widgets = view_output!();
         ComponentParts { model, widgets }
+    }
+
+    fn update(&mut self, message: Self::Input, _sender: ComponentSender<Self>) {
+        match message {
+            SelectorMsg::Search(value) => self.search_text = value.into(),
+            SelectorMsg::ShowSearch(bool) => self.show_search = bool,
+            SelectorMsg::ToggleSearch => self.show_search = !self.show_search,
+        }
     }
 }
