@@ -1,4 +1,4 @@
-use crate::ui::partitions::partition_model::PartitionSchema;
+use crate::ui::partitions::partition_page::{FullDiskOptions, PartitionSchema};
 use crate::ui::summary::summary_factory::Partition;
 use crate::ui::window::{AppMsg, UserConfig};
 use adw::prelude::*;
@@ -7,19 +7,16 @@ use gnome_desktop::{self, XkbInfo, XkbInfoExt};
 use log::debug;
 use relm4::{factory::*, *};
 
-#[tracker::track]
 pub struct SummaryModel {
     languageconfig: Option<String>,
     keyboardconfig: Option<String>,
     timezoneconfig: Option<String>,
-    #[tracker::no_eq]
-    partitionconfig: Option<PartitionSchema>,
+    disk_schema: PartitionSchema,
     userconfig: Option<UserConfig>,
 
     prettylanguage: Option<String>,
     prettykeyboard: Option<String>,
 
-    #[tracker::no_eq]
     partitions: FactoryVecDeque<Partition>,
 
     showhostname: bool,
@@ -31,7 +28,7 @@ pub enum SummaryMsg {
         Option<String>,
         Option<String>,
         Option<String>,
-        Option<PartitionSchema>,
+        PartitionSchema,
         Box<Option<UserConfig>>,
     ),
     ShowHostname(bool),
@@ -91,15 +88,15 @@ impl SimpleComponent for SummaryModel {
                         },
                     },
 
-                    match &model.partitionconfig {
-                        Some(PartitionSchema::FullDisk(disk)) => {
+                    match &model.disk_schema {
+                        PartitionSchema::FullDisk(disk) => {
                             adw::PreferencesGroup {
                                 #[watch]
                                 set_title: &gettext("Partitions"),
                                 adw::ActionRow {
                                     set_activatable: false,
                                     #[watch]
-                                    set_title: &disk.device,
+                                    set_title: &disk.disk_name,
                                     #[watch]
                                     set_subtitle: &gettext("Full Disk"),
                                     add_suffix = &gtk::Label {
@@ -109,21 +106,11 @@ impl SimpleComponent for SummaryModel {
                                 },
                             }
                         }
-                        Some(PartitionSchema::Custom(_partitions)) => {
+                        PartitionSchema::Custom(_disks) => {
                             #[local]
                             custompartitiongroup -> adw::PreferencesGroup {
                                 #[watch]
                                 set_title: &gettext("Partitions")
-                            }
-                        }
-                        None => {
-                            adw::PreferencesGroup {
-                                #[watch]
-                                set_title: &gettext("Partitions"),
-                                adw::ActionRow {
-                                    set_activatable: false,
-                                    set_title: "N/A",
-                                },
                             }
                         }
                     },
@@ -201,13 +188,12 @@ impl SimpleComponent for SummaryModel {
             languageconfig: None,
             keyboardconfig: None,
             timezoneconfig: None,
-            partitionconfig: None,
+            disk_schema: PartitionSchema::FullDisk(FullDiskOptions::default()),
             userconfig: None,
             prettylanguage: None,
             prettykeyboard: None,
             partitions: FactoryVecDeque::builder().launch_default().detach(),
             showhostname: false,
-            tracker: 0,
         };
 
         let custompartitiongroup = model.partitions.widget().clone();
@@ -217,13 +203,12 @@ impl SimpleComponent for SummaryModel {
     }
 
     fn update(&mut self, msg: Self::Input, _sender: ComponentSender<Self>) {
-        self.reset();
         match msg {
             SummaryMsg::SetConfig(
                 languageconfig,
                 keyboardconfig,
                 timezoneconfig,
-                partitionconfig,
+                disk_schema,
                 userconfig,
             ) => {
                 let debuguser = userconfig.clone().map(|mut user| {
@@ -232,16 +217,12 @@ impl SimpleComponent for SummaryModel {
                     user
                 });
 
-                let debugpartition = match partitionconfig.clone() {
-                    Some(PartitionSchema::FullDisk(mut x)) => {
-                        x.passphrase = Some("*****".to_string());
-                        Some(PartitionSchema::FullDisk(x))
+                let debugpartition = match disk_schema.clone() {
+                    PartitionSchema::FullDisk(mut d) => {
+                        d.passphrase = Some("*****".to_string());
+                        PartitionSchema::FullDisk(d)
                     }
-                    Some(PartitionSchema::Custom(mut x)) => {
-                        x.passphrase = Some("*****".to_string());
-                        Some(PartitionSchema::Custom(x))
-                    }
-                    None => None,
+                    PartitionSchema::Custom(d) => PartitionSchema::Custom(d),
                 };
                 debug!(
                     "SetConfig: {:?}, {:?}, {:?}, {:?}, {:?}",
@@ -250,7 +231,7 @@ impl SimpleComponent for SummaryModel {
                 self.languageconfig = languageconfig;
                 self.keyboardconfig = keyboardconfig;
                 self.timezoneconfig = timezoneconfig;
-                self.partitionconfig = partitionconfig;
+                self.disk_schema = disk_schema;
                 self.userconfig = *userconfig;
 
                 if let Some(lang) = self.languageconfig.as_ref() {
@@ -268,14 +249,14 @@ impl SimpleComponent for SummaryModel {
                     self.prettykeyboard = layout;
                 }
 
-                if let Some(PartitionSchema::Custom(options)) = &self.partitionconfig {
-                    let mut partitions_guard = self.partitions.guard();
-                    partitions_guard.clear();
-                    for (name, partition) in &options.partitions {
-                        partitions_guard.push_back((name.to_string(), partition.clone()));
-                    }
-                    partitions_guard.drop();
-                }
+                // if let Some(PartitionSchema::Custom(options)) = &self.partitionconfig {
+                //     let mut partitions_guard = self.partitions.guard();
+                //     partitions_guard.clear();
+                //     for (name, partition) in &options.partitions {
+                //         partitions_guard.push_back((name.to_string(), partition.clone()));
+                //     }
+                //     partitions_guard.drop();
+                // }
             }
             SummaryMsg::ShowHostname(showhostname) => {
                 self.showhostname = showhostname;

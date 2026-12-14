@@ -79,7 +79,7 @@ impl Fs {
 }
 
 /// Btrfs filesystem with subvolumes (`type = "btrfs"`).
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct BtrfsContent {
     #[serde(skip_serializing_if = "Vec::is_empty")]

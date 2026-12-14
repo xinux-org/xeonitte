@@ -6,7 +6,6 @@
   gdk-pixbuf,
   gettext,
   glib,
-  lib,
   gnome-desktop,
   adwaita-icon-theme,
   gtk4,
@@ -22,9 +21,6 @@
   rustPlatform,
   vte-gtk4,
   wrapGAppsHook4,
-  util-linux,
-  dosfstools,
-  e2fsprogs,
   systemd,
   dbus,
   zlib,
@@ -41,7 +37,7 @@ stdenv.mkDerivation {
 
   cargoDeps = rustPlatform.fetchCargoVendor {
     src = ../.;
-    hash = "sha256-QPp4fDyPPjltjP1wWy/rkM3OZKrl4WX4N9m/tIevbOE=";
+    hash = "sha256-yjdD/LlSVyOPda8RW357uZSiPXagI8hvzT+f3g6KB7M=";
   };
 
   nativeBuildInputs = [
@@ -79,17 +75,4 @@ stdenv.mkDerivation {
     zlib
     aws-lc
   ];
-
-  postFixup = ''
-    wrapProgram $out/libexec/xeonitte-helper \
-      --prefix PATH : ${
-        lib.makeBinPath [
-          cryptsetup
-          dosfstools
-          e2fsprogs
-          parted
-          util-linux
-        ]
-      }
-  '';
 }
