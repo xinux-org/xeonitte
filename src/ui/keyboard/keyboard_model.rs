@@ -401,6 +401,7 @@ impl SimpleComponent for KeyboardModel {
                 } {
                     Some(y)
                 } else if shortvec.iter().any(|(k, _)| k == &country.to_lowercase()) {
+                    dbg!(&country);
                     Some(country.to_lowercase())
                 } else {
                     shortvec.first().map(|(k, _)| k.to_string())

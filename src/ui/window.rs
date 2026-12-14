@@ -22,7 +22,6 @@ use crate::{
             NixValue, Partition, PartitionContent, Swap, canonical, luks_encrypted,
         },
         flow::{BRANDING, Choice, DISTRO_NAME, Flow, INTERNET_CHECK_URL, Step},
-        i18n::{i18n, i18n_f},
         install::{InstallAsyncModel, InstallAsyncMsg},
         language::{get_country, get_lang},
         report::ErrorPhase,
@@ -614,6 +613,7 @@ impl Component for AppModel {
                 self.add_carousel_next_steps(&sender, next_steps);
             }
             AppMsg::SetLanguageConfig(language) => {
+                dbg!(language.clone());
                 self.languageconfig = language;
 
                 for listpage in self.list.values() {
@@ -629,13 +629,15 @@ impl Component for AppModel {
                     )
                 {
                     self.keyboard
-                        .emit(KeyboardMsg::SetCountry(lang, country.clone()));
+                        .emit(KeyboardMsg::SetCountry(lang.clone(), country.clone()));
 
+                    dbg!(lang.clone());
                     dbg!(country.clone());
                     self.timezone.emit(TimeZoneMsg::SetCountry(country.into()));
                 }
             }
             AppMsg::SetKeyboardConfig(keyboard) => {
+                dbg!(&keyboard);
                 self.keyboardconfig = keyboard;
             }
             AppMsg::SetTimezoneConfig(timezone) => {

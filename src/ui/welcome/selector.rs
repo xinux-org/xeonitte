@@ -132,8 +132,9 @@ impl SimpleComponent for Selector {
         });
 
         // if there is default option available, then make it already chosen during init
-        if let Some(index) = init.default {
-            sender.output(SelectorRowOutput::Select(index));
+        if let Some(key) = init.default {
+            sender.input(SelectorMsg::Select(key.clone()));
+            sender.output(SelectorRowOutput::Select(key));
         }
 
         let model = Selector {
@@ -158,6 +159,7 @@ impl SimpleComponent for Selector {
     fn update(&mut self, message: Self::Input, sender: ComponentSender<Self>) {
         match message {
             SelectorMsg::Select(key) => {
+                dbg!(&key);
                 self.list.iter().position(|(k, _)| key == *k).map(|index| {
                     self.rows.send(index, SelectorRowMsg::Select(true));
                     sender.input(SelectorMsg::ScrollTo(index as u32));

@@ -1,4 +1,4 @@
-use crate::ui::welcome::selector::{Selector, SelectorInit, SelectorRowOutput};
+use crate::ui::welcome::selector::{Selector, SelectorInit, SelectorMsg, SelectorRowOutput};
 use crate::ui::window::AppMsg;
 use adw::prelude::*;
 use gettextrs::gettext;
@@ -128,7 +128,6 @@ impl SimpleComponent for TimeZoneModel {
 
         // sort timezones based on utc codes, e.g: GMT -1, GMT 0, GMT +1
         timezones_with_utc.sort_by(|(a, _), (b, _)| a.cmp(b));
-        dbg!(&timezones_with_utc);
 
         let timezones_vec: Vec<(String, String)> =
             timezones_with_utc.into_iter().map(|(_, tz)| tz).collect();
@@ -215,7 +214,13 @@ impl SimpleComponent for TimeZoneModel {
                     });
                 }
             }
-            TimeZoneMsg::SetCountry(country) => self.country = country,
+            TimeZoneMsg::SetCountry(country) => {
+                country.map(|key| {
+                    self.timezones_component
+                        .emit(SelectorMsg::Select(key.clone()));
+                    self.country = key.into();
+                });
+            }
         }
     }
 }
