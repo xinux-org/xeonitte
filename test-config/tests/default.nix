@@ -3,18 +3,71 @@ let
   lib = pkgs.lib;
   disk = 512 * 1024;
 
-  make = name: extraTestScript:
-    diskoLib.testLib.makeDiskoTest {
-      inherit pkgs name extraTestScript;
-      disko-config = ../generated/${name}.nix;
-      extraInstallerConfig.virtualisation.emptyDiskImages = lib.mkForce [ disk ];
+  make' =
+    {
+      name,
+      extraTestScript,
+      withLuks ? false,
+      extraConfig ? { },
+    }:
+    diskoLib.testLib.makeDiskoTest (
+      {
+        inherit pkgs name extraTestScript;
+        disko-config = ../generated/${name}.nix;
+      }
+      // (lib.optionalAttrs withLuks {
+        enableOCR = true;
+        bootCommands = ''
+          machine.wait_for_text("[Pp]assphrase for")
+          machine.send_chars("secretsecret\n")
+        '';
+      })
+      // extraConfig
+    );
+
+  make =
+    name: extraTestScript:
+    make' {
+      inherit name extraTestScript;
+      extraConfig.extraInstallerConfig = {
+        boot.supportedFilesystems = [ "bcachefs" ];
+        virtualisation.emptyDiskImages = lib.mkForce [ disk ];
+      };
     };
 
-  make2 = name: extraTestScript:
-    diskoLib.testLib.makeDiskoTest {
-      inherit pkgs name extraTestScript;
-      disko-config = ../generated/${name}.nix;
-      extraInstallerConfig.virtualisation.emptyDiskImages = lib.mkForce [ disk disk ];
+  make2 =
+    name: extraTestScript:
+    make' {
+      inherit name extraTestScript;
+      extraConfig.extraInstallerConfig = {
+        virtualisation.emptyDiskImages = lib.mkForce [
+          disk
+          disk
+        ];
+      };
+    };
+
+  makeLuks =
+    name: extraTestScript:
+    make' {
+      withLuks = true;
+      inherit name extraTestScript;
+      extraConfig.extraInstallerConfig = {
+        virtualisation.emptyDiskImages = lib.mkForce [ disk ];
+      };
+    };
+
+  make2Luks =
+    name: extraTestScript:
+    make' {
+      withLuks = true;
+      inherit name extraTestScript;
+      extraConfig.extraInstallerConfig = {
+        virtualisation.emptyDiskImages = lib.mkForce [
+          disk
+          disk
+        ];
+      };
     };
 in
 {
@@ -30,14 +83,14 @@ in
     machine.succeed("swapon --show --noheadings | grep -q .")
   '';
 
-  luks-no-swap = make "luks-no-swap" ''
+  luks-no-swap = makeLuks "luks-no-swap" ''
     machine.succeed("mountpoint /")
     machine.succeed("mountpoint /boot")
     machine.succeed("lsblk -o TYPE | grep -q crypt")
     machine.succeed("test -z \"$(swapon --show --noheadings)\"")
   '';
 
-  luks-with-swap = make "luks-with-swap" ''
+  luks-with-swap = makeLuks "luks-with-swap" ''
     machine.succeed("mountpoint /")
     machine.succeed("mountpoint /boot")
     machine.succeed("lsblk -o TYPE | grep -q crypt")
@@ -75,7 +128,7 @@ in
     machine.succeed("findmnt -n -o FSTYPE / | grep -q btrfs")
   '';
 
-  luks-btrfs = make "luks-btrfs" ''
+  luks-btrfs = makeLuks "luks-btrfs" ''
     machine.succeed("mountpoint /")
     machine.succeed("mountpoint /home")
     machine.succeed("mountpoint /nix")
@@ -112,7 +165,7 @@ in
     machine.succeed("[ \"$(findmnt -n -o SOURCE /)\" != \"$(findmnt -n -o SOURCE /home)\" ]")
   '';
 
-  multi-disk-luks-root = make2 "multi-disk-luks-root" ''
+  multi-disk-luks-root = make2Luks "multi-disk-luks-root" ''
     machine.succeed("mountpoint /")
     machine.succeed("mountpoint /home")
     machine.succeed("lsblk -o TYPE | grep -q crypt")

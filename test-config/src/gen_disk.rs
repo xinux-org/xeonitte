@@ -24,8 +24,8 @@ pub fn run() {
     write("canonical-with-swap", canonical_with_swap());
 
     // LUKS encrypted
-    write("luks-no-swap", luks_no_swap());
-    write("luks-with-swap", luks_with_swap());
+    write("luks-no-swap", patch_password_file(luks_no_swap()));
+    write("luks-with-swap", patch_password_file(luks_with_swap()));
 
     // alternative root filesystems
     write("xfs-root", xfs_root());
@@ -35,7 +35,7 @@ pub fn run() {
     // btrfs
     write("btrfs-subvolumes", btrfs_subvolumes());
     write("btrfs-no-subvols", btrfs_no_subvols());
-    write("luks-btrfs", luks_btrfs());
+    write("luks-btrfs", patch_password_file(luks_btrfs()));
 
     // swap variants
     write("swap-random-enc", swap_random_enc());
@@ -45,13 +45,20 @@ pub fn run() {
 
     // multi-disk
     write("multi-disk-plain", multi_disk_plain());
-    write("multi-disk-luks-root", multi_disk_luks_root());
+    write(
+        "multi-disk-luks-root",
+        patch_password_file(multi_disk_luks_root()),
+    );
 }
 
 fn write(name: &str, nix: String) {
     let path = Path::new(OUT_DIR).join(format!("{name}.nix"));
     fs::write(&path, &nix).unwrap_or_else(|e| println!("failed to write {name}.nix: {e}"));
     println!("wrote {}", path.display());
+}
+
+fn patch_password_file(nix: String) -> String {
+    nix.replace(LUKS_PASSWORD_FILE, "/tmp/secret.key")
 }
 
 // shared partition helpers
