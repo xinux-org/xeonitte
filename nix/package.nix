@@ -16,7 +16,6 @@
   openssl,
   parted,
   pkg-config,
-  polkit,
   rustc,
   rustPlatform,
   vte-gtk4,
@@ -48,7 +47,6 @@ stdenv.mkDerivation {
     pkg-config
     gettext
     desktop-file-utils
-    polkit
     rustc
     rustPlatform.cargoSetupHook
     wrapGAppsHook4

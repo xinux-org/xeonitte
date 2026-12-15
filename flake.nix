@@ -163,7 +163,6 @@
                 dbus
                 bacon
                 parted
-                polkit
                 openssl
                 e2fsprogs
                 cryptsetup
