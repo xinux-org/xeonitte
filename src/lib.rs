@@ -89,7 +89,8 @@ pub fn get_disk_brand_name(device: &str) -> Option<String> {
 
 pub fn is_disk_busy(device: &str) -> bool {
     let contents = std::fs::read_to_string("/proc/mounts").unwrap_or_default();
-    contents.contains(device)
+    let device = format!("/dev/{}", device);
+    contents.contains(&device)
 }
 
 pub fn get_storage_size_for_disko(size: Size) -> String {
