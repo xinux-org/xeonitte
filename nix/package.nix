@@ -26,6 +26,7 @@
   disko,
   cryptsetup,
   aws-lc,
+  polkit,
   ...
 }:
 stdenv.mkDerivation {
@@ -52,6 +53,7 @@ stdenv.mkDerivation {
     wrapGAppsHook4
     cryptsetup
     disko
+    polkit
   ];
 
   buildInputs = [

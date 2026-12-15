@@ -149,7 +149,9 @@
             default = config.devShells.xeonitte;
             xeonitte = pkgs.mkShell {
               inherit (config.pre-commit) shellHook;
-              inputsFrom = [ config.packages.xeonitte ];
+
+              # do not include polkit in devShell.
+              inputsFrom = lib.remove pkgs.polkit config.packages.xeonitte.nativeBuildInputs;
 
               packages = with pkgs; [
                 nixd
