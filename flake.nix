@@ -152,7 +152,7 @@
 
               # do not include polkit in devShell.
               inputsFrom = [
-                (config.packages.nix-software-center.overrideAttrs (oldAttrs: {
+                (config.packages.xeonitte.overrideAttrs (oldAttrs: {
                   nativeBuildInputs = lib.remove pkgs.polkit oldAttrs.nativeBuildInputs;
                 }))
               ];
