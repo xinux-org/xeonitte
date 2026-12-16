@@ -25,12 +25,6 @@ use crate::{
     utils::SizeType,
 };
 
-// Global value that holds all disks -> partitions -> Content inside
-// partition qo'shish.
-// label xosnom ekanligini tekshirish
-// / va /boot bor yo'qligini tekshirish
-// pub static DISK_LAYOUT_LIST: SharedState<Vec<DiskLayout>> = SharedState::new();
-
 pub static MOUNTPOINT_LIST: SharedState<Vec<String>> = SharedState::new();
 
 pub static PARTITION_BROKER: MessageBroker<PartitionMsg> = MessageBroker::new();
@@ -60,14 +54,19 @@ pub enum PartitionMsg {
     RefreshBasic,
     RefreshAdvanced,
     // Advanced page only
-    AddDisk(DiskLayout),
-    DeleteDisk(DiskLayout),
+    AdvancedDisk(AdvancedDiskMsg),
 }
 
 #[derive(Debug, PartialEq, Eq, Clone)]
 pub enum PartitionMethod {
     Basic,
     Advanced,
+}
+
+#[derive(Debug, Clone)]
+pub enum AdvancedDiskMsg {
+    Add(DiskLayout),
+    Delete(DiskLayout),
 }
 
 #[derive(Serialize, Debug, Clone, Default)]
@@ -278,8 +277,12 @@ impl SimpleComponent for PartitionModel {
         let advanced_disk_factory = FactoryVecDeque::builder()
             .launch(gtk::Box::new(gtk::Orientation::Vertical, 20))
             .forward(sender.input_sender(), |m| match m {
-                disk_group::AdvancedDiskGroupOut::AddDisk(d) => PartitionMsg::AddDisk(d),
-                disk_group::AdvancedDiskGroupOut::DeleteDisk(d) => PartitionMsg::DeleteDisk(d),
+                disk_group::AdvancedDiskGroupOut::AddDisk(d) => {
+                    PartitionMsg::AdvancedDisk(AdvancedDiskMsg::Add(d))
+                }
+                disk_group::AdvancedDiskGroupOut::DeleteDisk(d) => {
+                    PartitionMsg::AdvancedDisk(AdvancedDiskMsg::Delete(d))
+                }
             });
 
         let model = PartitionModel {
@@ -457,7 +460,15 @@ impl SimpleComponent for PartitionModel {
                     PartitionSchema::Custom(_disks) => {}
                 }
             }
-            PartitionMsg::AddDisk(disk_layout) => {
+            PartitionMsg::AdvancedDisk(msg) => self.advanced_disk_msg(msg),
+        }
+    }
+}
+
+impl PartitionModel {
+    fn advanced_disk_msg(&mut self, msg: AdvancedDiskMsg) {
+        match msg {
+            AdvancedDiskMsg::Add(disk_layout) => {
                 if let PartitionSchema::Custom(disks) = &self.schema.clone() {
                     // At start and every refresh, disk schemas will be empty.
                     // When partition added, it gives whole disk_layout from factory
@@ -470,7 +481,7 @@ impl SimpleComponent for PartitionModel {
                 }
                 debug!("Current schema: {:#?}", self.schema);
             }
-            PartitionMsg::DeleteDisk(disk_layout) => {
+            AdvancedDiskMsg::Delete(disk_layout) => {
                 if let PartitionSchema::Custom(disks) = &self.schema {
                     let mut disks_new = disks.clone();
                     disks_new.retain(|d| d.device.ne(&disk_layout.device));
