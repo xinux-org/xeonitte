@@ -126,8 +126,8 @@ impl Component for AppModel {
     view! {
         #[name(main_window)]
         adw::ApplicationWindow {
-            set_default_width: 1300,
-            set_default_height: 700,
+            set_default_width: 1100,
+            set_default_height: 780,
             connect_close_request[sender] => move |_| {
                 debug!("Caught close request");
                 if model.stack_page == StackPage::Install {
