@@ -326,7 +326,7 @@ impl SimpleComponent for PartitionModel {
         match msg {
             PartitionMsg::Refresh => {
                 let disks: Vec<Disk> = Disk::list();
-                debug!("Got disks: {:#?}", disks);
+                // debug!("Got disks: {:#?}", disks);
 
                 // This needed for only initial UI layout.
                 self.disks_list = disks;

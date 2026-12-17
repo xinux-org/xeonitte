@@ -32,7 +32,7 @@ impl FactoryComponent for Partition {
     type Init = Partition;
     type Input = PartitionRowMsg;
     type Output = PartitionOut;
-    type ParentWidget = gtk::ListBox;
+    type ParentWidget = adw::ExpanderRow;
     type CommandOutput = ();
 
     menu! {
@@ -46,10 +46,11 @@ impl FactoryComponent for Partition {
     }
 
     view! {
-        #[root]
-        &adw::ExpanderRow {
+        adw::ActionRow {
             set_title: &to_disko_str_ui(self.partition_disko.size.to_disko_str()) ,
+            #[watch]
             set_subtitle: &self.partition_disko.label.clone().unwrap(),
+            set_subtitle_selectable: true,
             #[name = "block_menu_id"]
             add_suffix = &gtk::MenuButton {
                 set_icon_name: "view-more-symbolic",
@@ -57,13 +58,7 @@ impl FactoryComponent for Partition {
                 set_menu_model: Some(&block_menu),
                 add_css_class: "flat",
             },
-            add_row = &adw::ActionRow {
-                set_title: "Mountpoint",
-                #[watch]
-                set_subtitle: &self.partition_disko.label.clone().unwrap(),
-                set_subtitle_selectable: true,
-            },
-        }
+        },
     }
     fn init_model(parent: Self::Init, _index: &DynamicIndex, _sender: FactorySender<Self>) -> Self {
         Partition {

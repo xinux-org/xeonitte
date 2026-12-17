@@ -70,76 +70,27 @@ impl FactoryComponent for AdvancedDiskGroup {
                     set_hexpand: true,
                     set_orientation: gtk::Orientation::Vertical,
                     set_spacing: 6,
-                    gtk::Box {
-                        set_hexpand: true,
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 6,
-                        set_margin_bottom: 6,
-                        gtk::Label {
-                            set_text: &self.brand_name.as_ref().map_or_else(|| self.name.clone(), String::to_owned) ,
-                            set_margin_all: 6,
-                            add_css_class: "heading"
-                        },
-                        gtk::Box {
-                            set_hexpand: true,
-                            set_halign: gtk::Align::End,
-                            set_spacing: 12,
-                            gtk::Box {
-                                set_orientation: gtk::Orientation::Horizontal,
-                                set_spacing: 2,
-                                gtk::Label {
-                                    #[watch]
-                                    set_text: &format!("{}: ", gettext("Total")),
-                                    add_css_class: "heading"
-                                },
-                                gtk::Label {
-                                    #[watch]
-                                    set_text: &to_disko_str_ui(self.disk_layout.total_space::<disk::GiB>().to_disko_str()),
-                                },
-                            },
-                            gtk::Box {
-                                set_orientation: gtk::Orientation::Horizontal,
-                                set_spacing: 2,
-                                add_css_class: "success",
-                                gtk::Label {
-                                    #[watch]
-                                    set_text: &format!("{}: ", gettext("Free")),
-                                    add_css_class: "heading"
-                                },
-                                #[name = "free_space"]
-                                gtk::Label {
-                                    #[watch]
-                                    set_text: &to_disko_str_ui(self.disk_layout.free_space::<disk::GiB>().to_disko_str()),
-                                },
-                            },
-                            gtk::Box {
-                                set_orientation: gtk::Orientation::Horizontal,
-                                set_halign: gtk::Align::End,
-                                set_valign: gtk::Align::Center,
-                                set_spacing: 12,
-                                #[name = "add_partition_button"]
-                                gtk::Button {
-                                    #[watch]
-                                    set_icon_name: "value-increase",
-                                    add_css_class: "circular",
-                                    #[watch]
-                                    set_sensitive: !is_disk_busy(&self.name) && self.disk_layout.free_space::<disk::MiB>().to_bytes() > 0,
-                                    connect_clicked[sender] => move |_| {
-                                        sender.input(AdvancedDiskGroupMsg::AddPartitionDialog);
-                                    }
-                                },
-                            },
-                        },
-                    },
-                   // TODO: make the logic better
-                    #[local_ref]
-                    partition_box -> gtk::ListBox {
+                    adw::PreferencesGroup {
                         #[watch]
                         set_visible: !self.partitions.is_empty(),
                         set_hexpand: true,
                         set_sensitive: !is_disk_busy(&self.name),
-                        set_selection_mode: gtk::SelectionMode::None,
-                        add_css_class: "boxed-list",
+                        #[local_ref]
+                        partition_box -> adw::ExpanderRow {
+                            set_title: &self.brand_name.as_ref().map_or_else(|| self.name.clone(), String::to_owned),
+                            #[watch]
+                            set_subtitle: &self.disk_total_and_free_space_verbose(),
+                            // add partition "+" button
+                            add_suffix = &gtk::Button {
+                                add_css_class: "flat",
+                                set_icon_name: "value-increase",
+                                #[watch]
+                                set_sensitive: !is_disk_busy(&self.name) && self.disk_layout.free_space::<disk::MiB>().to_bytes() > 0,
+                                connect_clicked[sender] => move |_| {
+                                    sender.input(AdvancedDiskGroupMsg::AddPartitionDialog);
+                                }
+                            },
+                        }
                     },
                     gtk::ListBox {
                         #[watch]
@@ -147,11 +98,21 @@ impl FactoryComponent for AdvancedDiskGroup {
                         set_sensitive: !is_disk_busy(&self.name),
                         add_css_class: "boxed-list",
                         adw::ActionRow {
-                            set_title: &gettext("Free space"),
+                            set_title: &self.brand_name.as_ref().map_or_else(|| self.name.clone(), String::to_owned),
                             #[watch]
-                            set_subtitle: &to_disko_str_ui(self.disk_layout.total_space::<disk::GiB>().to_disko_str()),
+                            set_subtitle: &self.disk_total_and_free_space_verbose(),
                             set_selectable: false,
                             set_activatable: false,
+                            // add partition "+" button
+                            add_suffix = &gtk::Button {
+                                add_css_class: "flat",
+                                set_icon_name: "value-increase",
+                                #[watch]
+                                set_sensitive: !is_disk_busy(&self.name) && self.disk_layout.free_space::<disk::MiB>().to_bytes() > 0,
+                                connect_clicked[sender] => move |_| {
+                                    sender.input(AdvancedDiskGroupMsg::AddPartitionDialog);
+                                }
+                            },
                         },
                     },
                 },
@@ -161,7 +122,7 @@ impl FactoryComponent for AdvancedDiskGroup {
 
     fn init_model(disk: Self::Init, _index: &DynamicIndex, sender: FactorySender<Self>) -> Self {
         let partitions = FactoryVecDeque::builder()
-            .launch(gtk::ListBox::default())
+            .launch(adw::ExpanderRow::default())
             .forward(sender.input_sender(), |output| match output {
                 PartitionOut::Delete(label) => AdvancedDiskGroupMsg::DeletePartition(label),
             });
@@ -315,5 +276,14 @@ impl AdvancedDiskGroup {
                     AdvancedDiskGroupMsg::AddPartition(partition_def)
                 }
             })
+    }
+    fn disk_total_and_free_space_verbose(&self) -> String {
+        format!(
+            "{}: {} - {}: {}",
+            gettext("Total"),
+            to_disko_str_ui(self.disk_layout.total_space::<disk::GiB>().to_disko_str()),
+            gettext("Free"),
+            to_disko_str_ui(self.disk_layout.free_space::<disk::GiB>().to_disko_str())
+        )
     }
 }
