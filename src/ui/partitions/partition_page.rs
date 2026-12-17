@@ -479,7 +479,7 @@ impl PartitionModel {
 
                     self.schema = PartitionSchema::Custom(disks_new);
                 }
-                debug!("Current schema: {:#?}", self.schema);
+                // debug!("Current schema: {:#?}", self.schema);
             }
             AdvancedDiskMsg::Delete(disk_layout) => {
                 if let PartitionSchema::Custom(disks) = &self.schema {
@@ -493,7 +493,7 @@ impl PartitionModel {
                     }
 
                     // Update schema list
-                    debug!("PartitionMsg::DeleteDisk: {:#?}", disks_new);
+                    // debug!("PartitionMsg::DeleteDisk: {:#?}", disks_new);
                     self.schema = PartitionSchema::Custom(disks_new);
                 }
             }
