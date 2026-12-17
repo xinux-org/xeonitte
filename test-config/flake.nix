@@ -23,10 +23,35 @@
         qemu-common = import "${nixpkgs}/nixos/lib/qemu-common.nix";
         makeTest = import "${nixpkgs}/nixos/tests/make-test-python.nix";
       };
+
+      testConfig = pkgs.rustPlatform.buildRustPackage {
+        name = "test-config";
+        version = "0.1.0";
+
+        src = ../.;
+        buildAndTestSubdir = "test-config";
+
+        cargoDeps = pkgs.rustPlatform.fetchCargoVendor {
+          src = ../.;
+          hash = "sha256-KzIuZ91lDpHw+xA1gXecr2JqpzwzP4X1w+If2FjnAU4=";
+        };
+
+        nativeBuildInputs = with pkgs; [
+          pkg-config
+          rustPlatform.bindgenHook
+        ];
+        buildInputs = with pkgs; [ parted ];
+      };
+
+      generatedConfigs = pkgs.runCommand "generated-disks-config" { buildInputs = [ testConfig ]; } ''
+        test-config $out
+      '';
     in
     {
       # Run all:   nix flake check
       # Run one:   nix build .#checks.x86_64-linux.canonical-no-swap
-      checks.x86_64-linux = import ./tests { inherit pkgs diskoLib; };
+      checks.x86_64-linux = import ./tests { inherit pkgs diskoLib generatedConfigs; };
+
+      packages.x86_64-linux.default = generatedConfigs;
     };
 }

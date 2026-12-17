@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 use size::Size;
 use std::collections::BTreeMap;
 
-use crate::{get_memory_size, get_storage_size, get_storage_size_for_disko};
+use disko::{get_memory_size, get_storage_size, get_storage_size_for_disko};
 
 pub type Attrs<T> = BTreeMap<String, T>;
 

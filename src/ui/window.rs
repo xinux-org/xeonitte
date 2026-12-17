@@ -1,15 +1,11 @@
 use crate::{
-    get_storage_size_for_disko,
     ui::{
         error::error_model::{ErrorModel, ErrorMsg},
         install::install_model::{INSTALL_BROKER, InstallModel, InstallMsg},
         install_mode::install_mode_model::{InstallModeModel, InstallModeMsg},
         keyboard::keyboard_model::{KeyboardModel, KeyboardMsg},
         list::list_model::{ListInit, ListModel, ListMsg},
-        partitions::partition_model::{
-            CustomOptions, FullDiskOptions, PARTITION_BROKER, PartitionModel, PartitionMsg,
-            PartitionSchema,
-        },
+        partitions::partition_model::{PARTITION_BROKER, PartitionModel, PartitionMsg},
         quitdialog::QuitDialogModel,
         summary::summary_model::{SummaryModel, SummaryMsg},
         timezone::timezone_model::{TimeZoneModel, TimeZoneMsg},
@@ -29,6 +25,10 @@ use crate::{
     },
 };
 use adw::prelude::*;
+use disko::{
+    disk::{CustomOptions, FullDiskOptions, PartitionSchema},
+    get_storage_size_for_disko,
+};
 use gettextrs::gettext;
 use log::{debug, error, info, trace, warn};
 use relm4::{gtk, *};

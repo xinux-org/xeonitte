@@ -1,7 +1,7 @@
-use crate::ui::partitions::partition_model::PartitionSchema;
 use crate::ui::summary::summary_factory::Partition;
 use crate::ui::window::{AppMsg, UserConfig};
 use adw::prelude::*;
+use disko::disk::PartitionSchema;
 use gettextrs::gettext;
 use gnome_desktop::{self, XkbInfo, XkbInfoExt};
 use log::debug;

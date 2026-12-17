@@ -1,11 +1,8 @@
 use crate::{
-    format_size,
-    ui::partitions::{
-        partition::{Partition, PartitionInit, PartitionOut},
-        partition_model::CustomPartition,
-    },
+    ui::partitions::partition::{Partition, PartitionInit, PartitionOut},
     utils::{SizeType, represent},
 };
+use disko::{disk::CustomPartition, format_size};
 use gettextrs::gettext;
 use relm4::{adw::prelude::*, factory::*, *};
 use size::Size;

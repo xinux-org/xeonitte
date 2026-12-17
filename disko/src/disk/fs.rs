@@ -1,4 +1,4 @@
-use crate::modules::nix::NixExpr;
+use crate::nix::NixExpr;
 use serde::Serialize;
 use std::collections::BTreeMap;
 

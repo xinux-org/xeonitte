@@ -6,12 +6,12 @@ use crate::{
     config::{LIBEXECDIR, SYSCONFDIR, TMPDIR},
     ui::{
         install::install_model::{INSTALL_BROKER, InstallMsg},
-        partitions::partition_model::PartitionSchema,
         window::{AppMsg, UserConfig},
     },
     utils::disko::{Devices, LUKS_PASSWORD_FILE},
 };
 use anyhow::{Context, Result, anyhow};
+use disko::disk::PartitionSchema;
 use log::{error, info};
 use relm4::*;
 use std::{

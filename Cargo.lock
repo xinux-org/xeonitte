@@ -1188,6 +1188,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "disko"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "lsblk",
+ "serde",
+ "serde_json",
+ "size",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "displaydoc"
 version = "0.2.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4968,12 +4980,13 @@ name = "test-config"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "clap",
+ "disko",
  "libparted",
  "log",
  "rand 0.10.4",
  "serde",
  "serde_json",
- "xeonitte",
 ]
 
 [[package]]
@@ -6047,6 +6060,7 @@ name = "xeonitte"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "disko",
  "distinst-disks",
  "garde",
  "gettext-rs",

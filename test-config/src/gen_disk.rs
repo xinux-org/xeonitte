@@ -2,13 +2,11 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
-use xeonitte::modules::disk::{
+use disko::disk::{
     BtrfsContent, BtrfsSubvolume, Content, DiscardPolicy, DiskLayout, Fs, LUKS_PASSWORD_FILE,
     LinuxFs, LuksContent, PartitionDef, PartitionSize, Size, SwapContent, build_full_disk_layout,
     layouts_to_nix_module,
 };
-
-const OUT_DIR: &str = "test-config/generated";
 
 const SDA: &str = "/dev/disk/by-id/ata-Samsung_990_EVO_500GB_MAIN";
 const SDB: &str = "/dev/disk/by-id/ata-WDC_WD10EZEX_1TB_DATA";
@@ -16,43 +14,48 @@ const SDB: &str = "/dev/disk/by-id/ata-WDC_WD10EZEX_1TB_DATA";
 const G500: u64 = 500 * 1024 * 1024 * 1024;
 const G40: u64 = 40 * 1024 * 1024 * 1024;
 
-pub fn run() {
-    fs::create_dir_all(OUT_DIR).expect("failed to create output directory");
+pub fn run(out_dir: &str) {
+    fs::create_dir_all(out_dir).expect("failed to create output directory");
 
     // canonical (unencrypted)
-    write("canonical-no-swap", canonical_no_swap());
-    write("canonical-with-swap", canonical_with_swap());
+    write(out_dir, "canonical-no-swap", canonical_no_swap());
+    write(out_dir, "canonical-with-swap", canonical_with_swap());
 
     // LUKS encrypted
-    write("luks-no-swap", patch_password_file(luks_no_swap()));
-    write("luks-with-swap", patch_password_file(luks_with_swap()));
+    write(out_dir, "luks-no-swap", patch_password_file(luks_no_swap()));
+    write(
+        out_dir,
+        "luks-with-swap",
+        patch_password_file(luks_with_swap()),
+    );
 
     // alternative root filesystems
-    write("xfs-root", xfs_root());
-    write("f2fs-root", f2fs_root());
-    write("bcachefs-root", bcachefs_root());
+    write(out_dir, "xfs-root", xfs_root());
+    write(out_dir, "f2fs-root", f2fs_root());
+    write(out_dir, "bcachefs-root", bcachefs_root());
 
     // btrfs
-    write("btrfs-subvolumes", btrfs_subvolumes());
-    write("btrfs-no-subvols", btrfs_no_subvols());
-    write("luks-btrfs", patch_password_file(luks_btrfs()));
+    write(out_dir, "btrfs-subvolumes", btrfs_subvolumes());
+    write(out_dir, "btrfs-no-subvols", btrfs_no_subvols());
+    write(out_dir, "luks-btrfs", patch_password_file(luks_btrfs()));
 
     // swap variants
-    write("swap-random-enc", swap_random_enc());
-    write("swap-discard-once", swap_discard_once());
-    write("swap-discard-pages", swap_discard_pages());
-    write("swap-priority", swap_priority());
+    write(out_dir, "swap-random-enc", swap_random_enc());
+    write(out_dir, "swap-discard-once", swap_discard_once());
+    write(out_dir, "swap-discard-pages", swap_discard_pages());
+    write(out_dir, "swap-priority", swap_priority());
 
     // multi-disk
-    write("multi-disk-plain", multi_disk_plain());
+    write(out_dir, "multi-disk-plain", multi_disk_plain());
     write(
+        out_dir,
         "multi-disk-luks-root",
         patch_password_file(multi_disk_luks_root()),
     );
 }
 
-fn write(name: &str, nix: String) {
-    let path = Path::new(OUT_DIR).join(format!("{name}.nix"));
+fn write(out_dir: &str, name: &str, nix: String) {
+    let path = Path::new(out_dir).join(format!("{name}.nix"));
     fs::write(&path, &nix).unwrap_or_else(|e| println!("failed to write {name}.nix: {e}"));
     println!("wrote {}", path.display());
 }

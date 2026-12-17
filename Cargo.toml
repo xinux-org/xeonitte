@@ -37,12 +37,14 @@ relm4-icons = "0.11.0"
 struct-patch = "0.12.7"
 lsblk = "0.6.1"
 
+disko = { path = "./disko" }
+
 [build-dependencies]
 relm4-icons-build = "0.11.0"
 
 [workspace]
-members = [".", "xeonitte-helper", "test-config"]
-default-members = [".", "xeonitte-helper", "test-config"]
+members = [".", "xeonitte-helper", "test-config", "disko"]
+default-members = [".", "xeonitte-helper"]
 
 [lints.rust]
 unused_must_use = "allow"

@@ -4,7 +4,7 @@ use super::{
     fs::Content,
     size::{PartitionSize, Size, SizeUnit},
 };
-use crate::modules::nix::{NixExpr, NixModule, ToNix};
+use crate::nix::{NixExpr, NixModule, ToNix};
 
 // ── Error ─────────────────────────────────────────────────────────────────────
 
@@ -213,12 +213,7 @@ impl DiskLayout {
     // ── Nix generation ───────────────────────────────────────────────────────
 
     pub fn to_nix_module(&self) -> NixModule {
-        let has_luks = self
-            .partitions
-            .iter()
-            .any(|p| p.content.as_ref().is_some_and(Content::has_luks));
-
-        let mut module = NixModule::new().set("disko.devices", self.to_nix());
+        let module = NixModule::new().set("disko.devices", self.to_nix());
 
         module
     }
@@ -358,7 +353,7 @@ pub fn layouts_to_nix_module(layouts: &[DiskLayout]) -> NixModule {
 
     let devices = NixExpr::Attrs(BTreeMap::from([("disk".into(), NixExpr::Attrs(disks))]));
 
-    let mut module = NixModule::new().set("disko.devices", devices);
+    let module = NixModule::new().set("disko.devices", devices);
     module
 }
 
@@ -389,7 +384,7 @@ impl ToNix for PartitionDef {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::modules::disk::{
+    use crate::disk::{
         fs::{Fs, LinuxFs},
         size::{GiB, MiB},
     };
@@ -524,7 +519,7 @@ mod tests {
             label: Some("luks".into()),
             size: PartitionSize::remaining(),
             type_code: None,
-            content: Some(Content::Luks(crate::modules::disk::LuksContent::new(
+            content: Some(Content::Luks(crate::disk::LuksContent::new(
                 "crypted",
                 None,
                 Content::Filesystem(Fs::linux(LinuxFs::Ext4, "/")),
@@ -594,7 +589,7 @@ mod tests {
             label: Some("luks".into()),
             size: PartitionSize::Gib(Size::new(1)),
             type_code: None,
-            content: Some(Content::Luks(crate::modules::disk::LuksContent::new(
+            content: Some(Content::Luks(crate::disk::LuksContent::new(
                 "crypted",
                 None,
                 Content::Filesystem(Fs::linux(LinuxFs::Ext4, "/")),

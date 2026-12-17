@@ -2,13 +2,9 @@ use super::fs::{Content, Fs, LinuxFs, LuksContent, SwapContent};
 use super::layout::{DiskLayout, LayoutError, PartitionDef, layouts_to_nix_module};
 use super::ops::LUKS_PASSWORD_FILE;
 use super::size::{GiB, PartitionSize, Size as DiskSize};
-use crate::modules::nix::NixModule;
-use crate::{
-    get_memory_size, get_storage_size, get_storage_size_for_disko,
-    ui::partitions::partition_model::{
-        CustomOptions, CustomPartition, FullDiskOptions, PartitionSchema,
-    },
-};
+use super::{CustomOptions, CustomPartition, FullDiskOptions, PartitionSchema};
+use crate::nix::NixModule;
+use crate::{get_memory_size, get_storage_size, get_storage_size_for_disko};
 use size::Size;
 use std::collections::BTreeMap;
 

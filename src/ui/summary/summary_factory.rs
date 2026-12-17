@@ -1,5 +1,5 @@
-use crate::ui::partitions::partition_model::CustomPartition;
 use adw::prelude::*;
+use disko::disk::CustomPartition;
 use gettextrs::gettext;
 use relm4::{factory::*, *};
 
