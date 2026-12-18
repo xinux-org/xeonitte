@@ -373,29 +373,29 @@ impl Component for AddPartitionDialogModel {
                     SizeUnit::TiB => PartitionSize::Gib(disk::Size::new(size * 1024)),
                 };
 
+                let mut p = PartitionDef {
+                    label: self.label_name.clone().into(),
+                    size,
+                    type_code: type_code_for(self.mountpoint_list.first().map(|m| m.as_ref())),
+                    content: None,
+                };
+
                 match self.linux_fs_ui {
                     Ext4 | Xfs | F2fs | Bcachefs | Exfat | Ntfs => {
-                        self.partition_disko = PartitionDef {
-                            label: Some(self.label_name.clone()),
-                            size,
-                            type_code: None,
-                            content: Some(Content::Filesystem(Fs::linux(
-                                self.linux_fs_ui.to_linux_fs(),
-                                self.mountpoint_list.first().unwrap(),
-                            ))),
-                        }
+                        p.content = Content::Filesystem(Fs::linux(
+                            self.linux_fs_ui.to_linux_fs(),
+                            self.mountpoint_list.first().unwrap(),
+                        ))
                         .into();
+                        self.partition_disko = Some(p);
                     }
                     LinuxFsUI::Vfat => {
-                        self.partition_disko = PartitionDef {
-                            label: Some(self.label_name.clone()),
-                            size,
-                            type_code: None,
-                            content: Some(Content::Filesystem(Fs::efi(
-                                self.mountpoint_list.first().unwrap(),
-                            ))),
-                        }
-                        .into();
+                        // type code is EF00 only if itʻs /boot. Maybe vfat can be used
+                        // other purposes apart from ESP partition
+                        p.content =
+                            Content::Filesystem(Fs::efi(self.mountpoint_list.first().unwrap()))
+                                .into();
+                        self.partition_disko = Some(p);
                     }
                     LinuxFsUI::Btrfs => {
                         let mut subvolumes: BTreeMap<String, BtrfsSubvolume> = BTreeMap::new();
@@ -410,30 +410,21 @@ impl Component for AddPartitionDialogModel {
                             );
                         }
 
-                        self.partition_disko = PartitionDef {
-                            label: Some(self.label_name.clone()),
-                            size,
-                            type_code: None,
-                            content: Some(Content::Btrfs(BtrfsContent {
-                                extra_args: vec!["-f".into()],
-                                mountpoint: None,
-                                mount_options: vec![],
-                                subvolumes,
-                            })),
-                        }
+                        p.content = Content::Btrfs(BtrfsContent {
+                            extra_args: vec!["-f".into()],
+                            subvolumes,
+                            ..Default::default()
+                        })
                         .into();
+                        self.partition_disko = Some(p);
                     }
                     LinuxFsUI::Swap => {
-                        self.partition_disko = PartitionDef {
-                            label: Some(self.label_name.clone()),
-                            size,
-                            type_code: None,
-                            content: Some(Content::Swap(SwapContent {
-                                resume_device: true,
-                                ..Default::default()
-                            })),
-                        }
+                        p.content = Content::Swap(SwapContent {
+                            resume_device: true,
+                            ..Default::default()
+                        })
                         .into();
+                        self.partition_disko = Some(p);
                     }
                 };
 
@@ -521,5 +512,12 @@ impl AddPartitionDialogModel {
         }
 
         Ok(labels)
+    }
+}
+
+fn type_code_for(mountpoint: Option<&str>) -> Option<String> {
+    match mountpoint {
+        Some("/boot") => Some("EF00".into()),
+        _ => None,
     }
 }
