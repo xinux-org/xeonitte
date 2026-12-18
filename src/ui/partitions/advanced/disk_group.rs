@@ -1,7 +1,5 @@
-use std::borrow::Cow;
-
 use crate::is_disk_busy;
-use crate::modules::disk;
+use crate::modules::disk::{self, PartitionSize};
 use crate::ui::list::list_model::ListItemMsgGeneric;
 use crate::ui::partitions::advanced::add_partition_dialog::{
     AddPartitionDialogInit, AddPartitionDialogOutput,
@@ -17,7 +15,6 @@ use crate::{
             partition_row::{Partition, PartitionOut},
         },
     },
-    utils::SizeType,
 };
 use gettextrs::gettext;
 use relm4::{adw::prelude::*, factory::*, *};
@@ -30,8 +27,6 @@ pub struct AdvancedDiskGroup {
     pub brand_name: Option<String>,
     pub partitions: FactoryVecDeque<Partition>,
     pub creating_partition: bool,
-    pub new_partition_size: size::Size,
-    pub size_type: SizeType,
     // We create dialog model for each disk.
     pub add_partition_dialog: Option<Controller<AddPartitionDialogModel>>,
 }
@@ -133,8 +128,6 @@ impl FactoryComponent for AdvancedDiskGroup {
             name: disk.name,
             brand_name: disk.brand_name,
             creating_partition: disk.creating_partition,
-            new_partition_size: disk.new_partition_size,
-            size_type: disk.size_type,
             partitions,
             disk_layout: disk.disk_layout,
             add_partition_dialog: None,
@@ -283,9 +276,13 @@ impl AdvancedDiskGroup {
         format!(
             "{}: {} - {}: {}",
             gettext("Total"),
-            to_disko_str_ui(self.disk_layout.total_space::<disk::GiB>().to_disko_str()),
+            to_disko_str_ui(&PartitionSize::Gib(
+                self.disk_layout.total_space::<disk::GiB>()
+            )),
             gettext("Free"),
-            to_disko_str_ui(self.disk_layout.free_space::<disk::GiB>().to_disko_str())
+            to_disko_str_ui(&PartitionSize::Gib(
+                self.disk_layout.free_space::<disk::GiB>()
+            ))
         )
     }
 }

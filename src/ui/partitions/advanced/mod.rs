@@ -1,7 +1,7 @@
 use relm4::gtk;
 
 use crate::{
-    modules::disk::LinuxFs,
+    modules::disk::{LinuxFs, PartitionSize},
     ui::list::list_model::{ListItemGeneric, WithIdAndTitle},
 };
 
@@ -100,7 +100,8 @@ impl WithIdAndTitle for LinuxFsUI {
     }
 }
 
-pub fn to_disko_str_ui(size: String) -> String {
+pub fn to_disko_str_ui(size: &PartitionSize) -> String {
+    let size = size.to_disko_str();
     let error = "Cannot get size with units into UI".to_string();
     if size.is_empty() {
         return error;
@@ -113,7 +114,7 @@ pub fn to_disko_str_ui(size: String) -> String {
         .last()
         .map(|l| match l {
             l if l == "%".chars().next().unwrap() => size.replace(l, &format!("Remaining {}", l)),
-            _ => size.replace(l, &format!(" {}B", l)),
+            _ => size.replace(l, &format!(" {}iB", l)),
         })
         .unwrap_or(error)
 }

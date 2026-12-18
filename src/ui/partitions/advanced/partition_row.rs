@@ -47,7 +47,7 @@ impl FactoryComponent for Partition {
 
     view! {
         adw::ActionRow {
-            set_title: &to_disko_str_ui(self.partition_disko.size.to_disko_str()) ,
+            set_title: &to_disko_str_ui(&self.partition_disko.size) ,
             #[watch]
             set_subtitle: &self.partition_disko.label.clone().unwrap(),
             set_subtitle_selectable: true,

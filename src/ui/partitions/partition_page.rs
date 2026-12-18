@@ -2,7 +2,6 @@ use gettextrs::gettext;
 use log::trace;
 use relm4::{MessageBroker, SharedState, adw::prelude::*, prelude::*};
 use serde::Serialize;
-use size::Size;
 use std::convert::identity;
 
 use crate::{
@@ -21,7 +20,6 @@ use crate::{
         templates::base::BaseComponent,
         window::AppMsg,
     },
-    utils::SizeType,
 };
 
 // mountpoints used as String instead of enum. What will be if we
@@ -487,8 +485,6 @@ impl PartitionModel {
                         brand_name: get_disk_brand_name(&disk.name),
                         partitions: part_factoryvec,
                         creating_partition: false,
-                        new_partition_size: Size::default(),
-                        size_type: SizeType::MB,
                         disk_layout: DiskLayout::new(disk.id_path(), disk.size),
                         add_partition_dialog: None,
                     });

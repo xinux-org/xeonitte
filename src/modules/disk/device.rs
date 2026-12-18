@@ -63,7 +63,6 @@ impl Disk {
     /// Full by-id path, e.g. `/dev/disk/by-id/ata-Samsung_860_EVO_xxx`.
     /// Falls back to `/dev/{name}` if no by-id entry exists.
     pub fn id_path(&self) -> String {
-        let xorak = self.id.as_deref().map(|id: &str| id.contains(":"));
         self.id
             .as_deref()
             .map(|id| format!("{BY_ID}/{id}"))
