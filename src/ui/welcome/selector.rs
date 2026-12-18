@@ -140,7 +140,7 @@ impl SimpleComponent for Selector {
         let model = Selector {
             rows,
             list: init.list,
-            vadjustment: gtk::Adjustment::new(0.0, 0.0, 0.0, 50.0, 0.0, 0.0),
+            vadjustment: gtk::Adjustment::new(0.0, 0.0, 0.0, 0.0, 0.0, 0.0),
         };
 
         let rows_box = model.rows.widget();
@@ -149,9 +149,6 @@ impl SimpleComponent for Selector {
 
         let adj_upper: f64 = ((model.list.len() as u32) * 50).into();
         model.vadjustment.set_upper(adj_upper);
-        model.vadjustment.set_page_size(8.0 * 50.0);
-
-        // sender.input(SelectorMsg::ScrollTo(100));
 
         widgets.scroll.set_vadjustment(Some(&model.vadjustment));
 
