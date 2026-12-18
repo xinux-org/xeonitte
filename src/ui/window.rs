@@ -613,7 +613,6 @@ impl Component for AppModel {
                 self.add_carousel_next_steps(&sender, next_steps);
             }
             AppMsg::SetLanguageConfig(language) => {
-                dbg!(language.clone());
                 self.languageconfig = language;
 
                 for listpage in self.list.values() {
@@ -630,14 +629,9 @@ impl Component for AppModel {
                 {
                     self.keyboard
                         .emit(KeyboardMsg::SetCountry(lang.clone(), country.clone()));
-
-                    dbg!(lang.clone());
-                    dbg!(country.clone());
-                    self.timezone.emit(TimeZoneMsg::SetCountry(country.into()));
                 }
             }
             AppMsg::SetKeyboardConfig(keyboard) => {
-                dbg!(&keyboard);
                 self.keyboardconfig = keyboard;
             }
             AppMsg::SetTimezoneConfig(timezone) => {

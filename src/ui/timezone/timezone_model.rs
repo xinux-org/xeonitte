@@ -7,6 +7,7 @@ use log::trace;
 use relm4::gtk::glib::{self, TimeZone};
 use relm4::*;
 use std::{collections::HashMap, process::Command};
+use tokio::task::id;
 
 #[tracker::track]
 #[derive(Debug)]
@@ -26,7 +27,7 @@ pub struct TimeZoneModel {
 #[derive(Debug)]
 pub enum TimeZoneMsg {
     SetSelected(Option<String>),
-    SetCountry(Option<String>),
+    // SetCountry(Option<String>),
     SetTime(String),
     CheckSelected,
 }
@@ -80,10 +81,6 @@ impl SimpleComponent for TimeZoneModel {
 
         let y = countries.timezones();
 
-        let selected = gnome_desktop::WallClock::new()
-            .timezone()
-            .map(|x| x.identifier().to_string());
-
         let mut timezones: HashMap<String, Vec<(String, TimeZone)>> = HashMap::new();
         for tz in y.get(2..).unwrap() {
             if let (Some(country), Some(region)) = (
@@ -129,8 +126,14 @@ impl SimpleComponent for TimeZoneModel {
         // sort timezones based on utc codes, e.g: GMT -1, GMT 0, GMT +1
         timezones_with_utc.sort_by(|(a, _), (b, _)| a.cmp(b));
 
-        let timezones_vec: Vec<(String, String)> =
-            timezones_with_utc.into_iter().map(|(_, tz)| tz).collect();
+        let timezones_vec: Vec<(String, String)> = timezones_with_utc
+            .into_iter()
+            .enumerate()
+            .map(|(index, (_, mut tz))| {
+                tz.1 = format!("{index} {}", tz.1);
+                tz
+            })
+            .collect();
 
         let timezones_component = Selector::builder()
             .launch(SelectorInit {
@@ -140,6 +143,12 @@ impl SimpleComponent for TimeZoneModel {
             .forward(sender.input_sender(), move |msg| match msg {
                 SelectorRowOutput::Select(key) => TimeZoneMsg::SetSelected(key.into()),
             });
+
+        let selected = gnome_desktop::WallClock::new().timezone().map(|tz| {
+            let identifier = tz.identifier().to_string();
+            timezones_component.emit(SelectorMsg::Select(identifier.clone()));
+            identifier
+        });
 
         let model = TimeZoneModel {
             language: Some("en".to_string()),
@@ -213,14 +222,14 @@ impl SimpleComponent for TimeZoneModel {
                         label.set_label(&timestr);
                     });
                 }
-            }
-            TimeZoneMsg::SetCountry(country) => {
-                country.map(|key| {
-                    self.timezones_component
-                        .emit(SelectorMsg::Select(key.clone()));
-                    self.country = key.into();
-                });
-            }
+            } // TimeZoneMsg::SetCountry(country) => {
+              //     dbg!(&country);
+              //     country.map(|key| {
+              //         self.timezones_component
+              //             .emit(SelectorMsg::Select(key.clone()));
+              //         // self.country = key.into();
+              //     });
+              // }
         }
     }
 }

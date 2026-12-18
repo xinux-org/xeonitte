@@ -140,7 +140,7 @@ impl SimpleComponent for Selector {
         let model = Selector {
             rows,
             list: init.list,
-            vadjustment: gtk::Adjustment::new(0.0, 0.0, 0.0, 0.0, 0.0, 0.0),
+            vadjustment: gtk::Adjustment::new(0.0, 0.0, 0.0, 50.0, 0.0, 0.0),
         };
 
         let rows_box = model.rows.widget();
@@ -148,8 +148,10 @@ impl SimpleComponent for Selector {
         let widgets = view_output!();
 
         let adj_upper: f64 = ((model.list.len() as u32) * 50).into();
-        dbg!(&adj_upper);
         model.vadjustment.set_upper(adj_upper);
+        model.vadjustment.set_page_size(8.0 * 50.0);
+
+        // sender.input(SelectorMsg::ScrollTo(100));
 
         widgets.scroll.set_vadjustment(Some(&model.vadjustment));
 
@@ -159,7 +161,6 @@ impl SimpleComponent for Selector {
     fn update(&mut self, message: Self::Input, sender: ComponentSender<Self>) {
         match message {
             SelectorMsg::Select(key) => {
-                dbg!(&key);
                 self.list.iter().position(|(k, _)| key == *k).map(|index| {
                     self.rows.send(index, SelectorRowMsg::Select(true));
                     sender.input(SelectorMsg::ScrollTo(index as u32));
@@ -168,7 +169,10 @@ impl SimpleComponent for Selector {
             SelectorMsg::ScrollTo(index) => {
                 // substract 4.5 because the box is able to show 8 rows at once
                 // so the item is placed at the center when scroll ends
-                self.vadjustment.set_value((index as f64 - 4.5) * 50.0);
+                let step = 4.5;
+                let coefficient = index as f64 / self.list.len() as f64;
+                self.vadjustment
+                    .set_value((index as f64 - (step + step * coefficient)) * 50.0);
             }
         }
     }
