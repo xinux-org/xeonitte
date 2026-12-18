@@ -126,14 +126,8 @@ impl SimpleComponent for TimeZoneModel {
         // sort timezones based on utc codes, e.g: GMT -1, GMT 0, GMT +1
         timezones_with_utc.sort_by(|(a, _), (b, _)| a.cmp(b));
 
-        let timezones_vec: Vec<(String, String)> = timezones_with_utc
-            .into_iter()
-            .enumerate()
-            .map(|(index, (_, mut tz))| {
-                tz.1 = format!("{index} {}", tz.1);
-                tz
-            })
-            .collect();
+        let timezones_vec: Vec<(String, String)> =
+            timezones_with_utc.into_iter().map(|(_, tz)| tz).collect();
 
         let timezones_component = Selector::builder()
             .launch(SelectorInit {
