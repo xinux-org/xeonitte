@@ -168,14 +168,7 @@ fn compute_swap(device: &str) -> Option<DiskSize<GiB>> {
 //     layouts_to_nix_module(&layouts)
 // }
 
-fn type_code_for(part: &CustomPartition) -> Option<String> {
-    match part.mountpoint.as_deref() {
-        Some("/boot") => Some("EF00".into()),
-        _ => None,
-    }
-}
-
-fn content_from_custom(
+fn _content_from_custom(
     part: &CustomPartition,
     part_key: &str,
     any_encrypted: bool,

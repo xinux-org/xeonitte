@@ -211,16 +211,8 @@ impl DiskLayout {
     }
 
     // ── Nix generation ───────────────────────────────────────────────────────
-
     pub fn to_nix_module(&self) -> NixModule {
-        let has_luks = self
-            .partitions
-            .iter()
-            .any(|p| p.content.as_ref().is_some_and(Content::has_luks));
-
-        let mut module = NixModule::new().set("disko.devices", self.to_nix());
-
-        module
+        NixModule::new().set("disko.devices", self.to_nix())
     }
 
     fn to_nix(&self) -> NixExpr {
@@ -329,11 +321,6 @@ fn into_result(missing: Vec<String>) -> Result<(), LayoutError> {
 // Merge multiple layouts (one per physical disk) into a single `NixModule`.
 // Used by the advanced/custom partition path.
 pub fn layouts_to_nix_module(layouts: &[DiskLayout]) -> NixModule {
-    let has_luks = layouts
-        .iter()
-        .flat_map(|l| l.partitions())
-        .any(|p| p.content.as_ref().is_some_and(Content::has_luks));
-
     let disks: BTreeMap<String, NixExpr> = layouts
         .iter()
         .map(|l| {
@@ -358,8 +345,7 @@ pub fn layouts_to_nix_module(layouts: &[DiskLayout]) -> NixModule {
 
     let devices = NixExpr::Attrs(BTreeMap::from([("disk".into(), NixExpr::Attrs(disks))]));
 
-    let mut module = NixModule::new().set("disko.devices", devices);
-    module
+    NixModule::new().set("disko.devices", devices)
 }
 
 impl ToNix for PartitionDef {
