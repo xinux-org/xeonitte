@@ -13,7 +13,7 @@ use crate::{
                 disk_group::{self, AdvancedDiskGroup},
                 partition_row::Partition,
             },
-            basic::whole_disk::WholeDisk,
+            basic::whole_disk::{BasicPartitingModel, BasicPartitingMsg},
             hibernation::Hibernation,
             luks_password::{LuksPasswordComponent, LuksPasswordMsg},
         },
@@ -32,10 +32,9 @@ pub const DEFAULT_MOUNTPOINTS: &[&str] = &[
 pub static PARTITION_BROKER: MessageBroker<PartitionMsg> = MessageBroker::new();
 
 pub struct PartitionModel {
-    basic_disk_factory: FactoryVecDeque<WholeDisk>,
+    basic_disks: Controller<BasicPartitingModel>,
     advanced_disk_factory: FactoryVecDeque<AdvancedDiskGroup>,
     method: PartitionMethod,
-    diskgroupbtn: gtk::CheckButton,
     schema: PartitionSchema,
     encryption_enabled: bool,
     luks_password: Controller<LuksPasswordComponent>,
@@ -116,54 +115,7 @@ impl SimpleComponent for PartitionModel {
                     set_margin_bottom: 20,
                     #[name(liststack)]
                     match model.method {
-                        PartitionMethod::Basic => gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_spacing: 20,
-                            gtk::Label {
-                                #[watch]
-                                set_label: &gettext("Select a disk"),
-                                add_css_class: "title-1"
-                            },
-                            gtk::Label {
-                                #[watch]
-                                set_label: &gettext("Disk will be formatted and all data will be lost"),
-                                add_css_class: "dim-label",
-                                add_css_class: "title-3"
-                            },
-                            #[local_ref]
-                            basic_disk_box -> gtk::ListBox {
-                                add_css_class: "boxed-list",
-                                set_hexpand: true,
-                                set_selection_mode: gtk::SelectionMode::None,
-                            },
-                            gtk::Box {
-                                set_orientation: gtk::Orientation::Horizontal,
-                                set_spacing: 20,
-                                set_halign: gtk::Align::Center,
-
-                                gtk::Button {
-                                    add_css_class: "pill",
-                                    #[watch]
-                                    set_label: &gettext("Advanced"),
-                                    set_halign: gtk::Align::Center,
-                                    connect_clicked[sender] => move |_| {
-                                        sender.input(PartitionMsg::SetMethod(PartitionMethod::Advanced));
-                                    },
-                                },
-                                gtk::Button {
-                                    set_valign: gtk::Align::Center,
-                                    add_css_class: "pill",
-                                    connect_clicked[sender] => move |_| {
-                                        sender.input(PartitionMsg::Refresh);
-                                    },
-                                    adw::ButtonContent {
-                                        set_icon_name: "view-refresh-symbolic",
-                                        #[watch]
-                                        set_label: &gettext("Refresh")
-                                    }
-                                }
-                            }
-                        },
+                        PartitionMethod::Basic => model.basic_disks.widget().clone(),
                         PartitionMethod::Advanced => gtk::Box {
                             set_orientation: gtk::Orientation::Vertical,
                             set_spacing: 20,
@@ -271,8 +223,16 @@ impl SimpleComponent for PartitionModel {
             .launch(())
             .forward(sender.input_sender(), identity);
 
-        let basic_disk_factory: FactoryVecDeque<WholeDisk> =
-            FactoryVecDeque::builder().launch_default().detach();
+        let basic_disks = BasicPartitingModel::builder().launch(()).forward(
+            sender.input_sender(),
+            |msg| match msg {
+                PartitionMsg::SetMethod(partition_method) => {
+                    PartitionMsg::SetMethod(partition_method)
+                }
+                PartitionMsg::Refresh => PartitionMsg::Refresh,
+                _ => unreachable!(),
+            },
+        );
 
         let advanced_disk_factory = FactoryVecDeque::builder()
             .launch(gtk::Box::new(gtk::Orientation::Vertical, 20))
@@ -286,11 +246,10 @@ impl SimpleComponent for PartitionModel {
             });
 
         let model = PartitionModel {
+            basic_disks,
             disks_list: vec![],
-            basic_disk_factory,
             advanced_disk_factory,
             method: PartitionMethod::Basic,
-            diskgroupbtn: gtk::CheckButton::new(),
             schema: PartitionSchema::FullDisk(FullDiskOptions::default()),
             luks_password: luks_model,
             hibernation: hibernation_model,
@@ -303,7 +262,6 @@ impl SimpleComponent for PartitionModel {
 
         sender.input(PartitionMsg::Refresh);
 
-        let basic_disk_box = model.basic_disk_factory.widget();
         let partitionbox = model.advanced_disk_factory.widget();
         let luksbox = model.luks_password.widget();
         let hibernationbox = model.hibernation.widget();
@@ -323,7 +281,7 @@ impl SimpleComponent for PartitionModel {
                 // This needed for only initial UI layout.
                 self.disks_list = disks;
 
-                self.refresh_partition_method();
+                self.refresh_partition_method(self.disks_list.clone());
 
                 self.encryption_enabled = self.method == PartitionMethod::Basic;
 
@@ -341,8 +299,6 @@ impl SimpleComponent for PartitionModel {
                     self.method == PartitionMethod::Advanced,
                 ));
                 self.encryption_enabled = false;
-
-                self.diskgroupbtn.set_active(true);
 
                 let _ = sender.output(AppMsg::SetCanGoForward(false));
                 sender.input(PartitionMsg::Refresh);
@@ -452,23 +408,9 @@ impl PartitionModel {
             }
         }
     }
-    fn refresh_partition_method(&mut self) {
+    fn refresh_partition_method(&mut self, disk_list: Vec<Disk>) {
         match self.method {
-            PartitionMethod::Basic => {
-                let mut basic_partition_factory_guard = self.basic_disk_factory.guard();
-                basic_partition_factory_guard.clear();
-
-                for disk in &self.disks_list {
-                    basic_partition_factory_guard.push_back(WholeDisk {
-                        name: disk.name.to_string(),
-                        id_path: disk.id_path(),
-                        brand_name: get_disk_brand_name(&disk.name),
-                        size: disk.size,
-                        group: self.diskgroupbtn.clone(),
-                    });
-                }
-                basic_partition_factory_guard.drop();
-            }
+            PartitionMethod::Basic => self.basic_disks.emit(BasicPartitingMsg::Refresh(disk_list)),
             PartitionMethod::Advanced => {
                 *MOUNTPOINT_LIST.write() =
                     DEFAULT_MOUNTPOINTS.iter().map(|&s| s.to_owned()).collect();
@@ -476,7 +418,7 @@ impl PartitionModel {
                 let mut advansed_partition_groups_guard = self.advanced_disk_factory.guard();
                 advansed_partition_groups_guard.clear();
 
-                for disk in &self.disks_list {
+                for disk in &disk_list {
                     let part_factoryvec: FactoryVecDeque<Partition> =
                         FactoryVecDeque::builder().launch_default().detach();
 
