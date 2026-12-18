@@ -1,10 +1,9 @@
-use std::convert::identity;
-
 use gettextrs::gettext;
-use log::{debug, trace};
+use log::trace;
 use relm4::{MessageBroker, SharedState, adw::prelude::*, prelude::*};
 use serde::Serialize;
 use size::Size;
+use std::convert::identity;
 
 use crate::{
     get_disk_brand_name,
@@ -25,7 +24,12 @@ use crate::{
     utils::SizeType,
 };
 
+// mountpoints used as String instead of enum. What will be if we
+// had adding custom partition option? No final choice yet
 pub static MOUNTPOINT_LIST: SharedState<Vec<String>> = SharedState::new();
+pub const DEFAULT_MOUNTPOINTS: &[&str] = &[
+    "/", "/boot", "/home", "/opt", "/var", "/nix", "/srv", "/media",
+];
 
 pub static PARTITION_BROKER: MessageBroker<PartitionMsg> = MessageBroker::new();
 
@@ -295,17 +299,9 @@ impl SimpleComponent for PartitionModel {
             encryption_enabled: true,
         };
 
-        let default_mointpoints = vec![
-            "/".to_owned(),
-            "/boot".to_owned(),
-            "/home".to_owned(),
-            "/opt".to_owned(),
-            "/var".to_owned(),
-            "/nix".to_owned(),
-            "/srv".to_owned(),
-            "/media".to_owned(),
-        ];
-        *MOUNTPOINT_LIST.write() = default_mointpoints;
+        // Setup default mountpoint at start. When refreshed, again
+        // setup DEFAULT_MOINTPOINTS to drop used mointpoints list
+        *MOUNTPOINT_LIST.write() = DEFAULT_MOUNTPOINTS.iter().map(|&s| s.to_owned()).collect();
 
         sender.input(PartitionMsg::Refresh);
 
@@ -476,6 +472,9 @@ impl PartitionModel {
                 basic_partition_factory_guard.drop();
             }
             PartitionMethod::Advanced => {
+                *MOUNTPOINT_LIST.write() =
+                    DEFAULT_MOUNTPOINTS.iter().map(|&s| s.to_owned()).collect();
+
                 let mut advansed_partition_groups_guard = self.advanced_disk_factory.guard();
                 advansed_partition_groups_guard.clear();
 
