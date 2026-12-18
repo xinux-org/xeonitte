@@ -7,7 +7,6 @@ use log::trace;
 use relm4::gtk::glib::{self, TimeZone};
 use relm4::*;
 use std::{collections::HashMap, process::Command};
-use tokio::task::id;
 
 #[tracker::track]
 #[derive(Debug)]
@@ -27,7 +26,6 @@ pub struct TimeZoneModel {
 #[derive(Debug)]
 pub enum TimeZoneMsg {
     SetSelected(Option<String>),
-    // SetCountry(Option<String>),
     SetTime(String),
     CheckSelected,
 }
@@ -216,14 +214,7 @@ impl SimpleComponent for TimeZoneModel {
                         label.set_label(&timestr);
                     });
                 }
-            } // TimeZoneMsg::SetCountry(country) => {
-              //     dbg!(&country);
-              //     country.map(|key| {
-              //         self.timezones_component
-              //             .emit(SelectorMsg::Select(key.clone()));
-              //         // self.country = key.into();
-              //     });
-              // }
+            }
         }
     }
 }

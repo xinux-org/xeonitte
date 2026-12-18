@@ -627,8 +627,7 @@ impl Component for AppModel {
                         get_country(language.to_string()),
                     )
                 {
-                    self.keyboard
-                        .emit(KeyboardMsg::SetCountry(lang.clone(), country.clone()));
+                    self.keyboard.emit(KeyboardMsg::SetCountry(lang, country));
                 }
             }
             AppMsg::SetKeyboardConfig(keyboard) => {
