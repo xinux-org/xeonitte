@@ -51,8 +51,6 @@ pub enum PartitionMsg {
     SetPassphraseConfirm,
     CheckSelected,
     Refresh,
-    RefreshBasic,
-    RefreshAdvanced,
     // Advanced page only
     AdvancedDisk(AdvancedDiskMsg),
 }
@@ -331,50 +329,11 @@ impl SimpleComponent for PartitionModel {
                 // This needed for only initial UI layout.
                 self.disks_list = disks;
 
-                match self.method {
-                    PartitionMethod::Basic => sender.input(PartitionMsg::RefreshBasic),
-                    PartitionMethod::Advanced => sender.input(PartitionMsg::RefreshAdvanced),
-                }
+                self.refresh_partition_method();
 
                 self.encryption_enabled = self.method == PartitionMethod::Basic;
 
                 sender.output_sender().emit(AppMsg::SetCanGoForward(false));
-            }
-            PartitionMsg::RefreshBasic => {
-                let mut basic_partition_factory_guard = self.basic_disk_factory.guard();
-                basic_partition_factory_guard.clear();
-
-                for disk in &self.disks_list {
-                    basic_partition_factory_guard.push_back(WholeDisk {
-                        name: disk.name.to_string(),
-                        id_path: disk.id_path(),
-                        brand_name: get_disk_brand_name(&disk.name),
-                        size: disk.size,
-                        group: self.diskgroupbtn.clone(),
-                    });
-                }
-                basic_partition_factory_guard.drop();
-            }
-            PartitionMsg::RefreshAdvanced => {
-                let mut advansed_partition_groups_guard = self.advanced_disk_factory.guard();
-                advansed_partition_groups_guard.clear();
-
-                for disk in &self.disks_list {
-                    let part_factoryvec: FactoryVecDeque<Partition> =
-                        FactoryVecDeque::builder().launch_default().detach();
-
-                    advansed_partition_groups_guard.push_back(AdvancedDiskGroup {
-                        name: disk.name.to_string(),
-                        brand_name: get_disk_brand_name(&disk.name),
-                        partitions: part_factoryvec,
-                        creating_partition: false,
-                        new_partition_size: Size::default(),
-                        size_type: SizeType::MB,
-                        disk_layout: DiskLayout::new(disk.id_path(), disk.size),
-                        add_partition_dialog: None,
-                    });
-                }
-                advansed_partition_groups_guard.drop();
             }
             PartitionMsg::SetMethod(method) => {
                 self.schema = match method {
@@ -496,6 +455,46 @@ impl PartitionModel {
                     // debug!("PartitionMsg::DeleteDisk: {:#?}", disks_new);
                     self.schema = PartitionSchema::Custom(disks_new);
                 }
+            }
+        }
+    }
+    fn refresh_partition_method(&mut self) {
+        match self.method {
+            PartitionMethod::Basic => {
+                let mut basic_partition_factory_guard = self.basic_disk_factory.guard();
+                basic_partition_factory_guard.clear();
+
+                for disk in &self.disks_list {
+                    basic_partition_factory_guard.push_back(WholeDisk {
+                        name: disk.name.to_string(),
+                        id_path: disk.id_path(),
+                        brand_name: get_disk_brand_name(&disk.name),
+                        size: disk.size,
+                        group: self.diskgroupbtn.clone(),
+                    });
+                }
+                basic_partition_factory_guard.drop();
+            }
+            PartitionMethod::Advanced => {
+                let mut advansed_partition_groups_guard = self.advanced_disk_factory.guard();
+                advansed_partition_groups_guard.clear();
+
+                for disk in &self.disks_list {
+                    let part_factoryvec: FactoryVecDeque<Partition> =
+                        FactoryVecDeque::builder().launch_default().detach();
+
+                    advansed_partition_groups_guard.push_back(AdvancedDiskGroup {
+                        name: disk.name.to_string(),
+                        brand_name: get_disk_brand_name(&disk.name),
+                        partitions: part_factoryvec,
+                        creating_partition: false,
+                        new_partition_size: Size::default(),
+                        size_type: SizeType::MB,
+                        disk_layout: DiskLayout::new(disk.id_path(), disk.size),
+                        add_partition_dialog: None,
+                    });
+                }
+                advansed_partition_groups_guard.drop();
             }
         }
     }
