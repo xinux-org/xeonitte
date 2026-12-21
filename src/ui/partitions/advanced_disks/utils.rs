@@ -5,10 +5,6 @@ use crate::{
     ui::list::list_model::{ListItemGeneric, WithIdAndTitle},
 };
 
-pub mod add_partition_dialog;
-pub mod disk_group;
-pub mod partition_row;
-
 /// Linux filesystem formats for use with `Content::Filesystem`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LinuxFsUI {
@@ -128,12 +124,12 @@ pub enum SizeUnit {
 
 #[derive(Debug)]
 pub struct Size {
-    unit: SizeUnit,
-    size: u64,
+    pub unit: SizeUnit,
+    pub size: u64,
 }
 
 impl SizeUnit {
-    fn mib_factor(self) -> u64 {
+    pub fn mib_factor(self) -> u64 {
         match self {
             Self::MiB => 1,
             Self::GiB => 1 << 10,
@@ -160,7 +156,7 @@ impl std::fmt::Display for Size {
 }
 
 impl Size {
-    fn to_mib(&self) -> u64 {
+    pub fn to_mib(&self) -> u64 {
         self.size * self.unit.mib_factor()
     }
 }

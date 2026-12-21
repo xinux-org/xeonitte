@@ -1,18 +1,16 @@
-use gettextrs::gettext;
 use log::trace;
 use relm4::{MessageBroker, SharedState, adw::prelude::*, prelude::*};
 use std::convert::identity;
 
 use crate::{
-    get_disk_brand_name,
-    modules::disk::{Disk, DiskLayout, LayoutError, validate_layouts},
+    modules::disk::{Disk, validate_layouts},
     ui::{
         partitions::{
             DiskPartitionMsg, FullDiskOptions, PartitionMethod, PartitionSchema,
-            advanced::{disk_group::AdvancedDiskGroup, partition_row::Partition},
-            basic::whole_disk::{BasicPartitingModel, BasicPartitingMsg},
+            advanced_disks::{AdvancedPartitingModel, AdvancedPartitingMsg},
             hibernation::Hibernation,
             luks_password::{LuksPasswordComponent, LuksPasswordMsg},
+            whole_disk::{BasicPartitingModel, BasicPartitingMsg},
         },
         templates::base::BaseComponent,
         window::AppMsg,
@@ -30,7 +28,8 @@ pub static PARTITION_BROKER: MessageBroker<PartitionMsg> = MessageBroker::new();
 
 pub struct PartitionModel {
     basic_disks: Controller<BasicPartitingModel>,
-    advanced_disk_factory: FactoryVecDeque<AdvancedDiskGroup>,
+    advanced_disks: Controller<AdvancedPartitingModel>,
+
     method: PartitionMethod,
     schema: PartitionSchema,
     encryption_enabled: bool,
@@ -72,82 +71,7 @@ impl SimpleComponent for PartitionModel {
                     #[name(liststack)]
                     match model.method {
                         PartitionMethod::Basic => model.basic_disks.widget().clone(),
-                        PartitionMethod::Advanced => gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_spacing: 20,
-                            gtk::Label {
-                                #[watch]
-                                set_label: &gettext("Select partitions"),
-                                add_css_class: "title-1"
-                            },
-
-                            // TODO. Maybe write code calling validate_layouts only one time?
-                            gtk::Button {
-                                #[watch]
-                                set_css_classes: if let PartitionSchema::Custom(disks) = &model.schema && !disks.is_empty() {
-                                    match validate_layouts(disks) {
-                                        Ok(()) => &["pill", "success"],
-                                        Err(_why) => &["pill", "error"]
-                                    }
-                                } else {&["pill", "error"]},
-                                set_can_target: false,
-                                gtk::Label {
-                                    #[watch]
-                                    set_markup: &if let PartitionSchema::Custom(disks) = &model.schema && !disks.is_empty() {
-                                        match validate_layouts(disks) {
-                                            Ok(()) => {
-                                                // All requrements passed
-                                                sender.output(AppMsg::SetCanGoForward(true));
-                                                sender
-                                                    .output(AppMsg::SetPartitionConfig(model.schema.clone()));
-
-                                                gettext("Ready to install!")
-                                            },
-                                            Err(LayoutError::MissingMountpoints(mnts)) => {
-                                                gettext("Missing %d partitions").replace("%d", &mnts.join(" "))
-                                            },
-                                            Err(why) => why.to_string()
-                                        }
-                                    } else {gettext("No disk configured yet")},
-                                }
-                            },
-
-                            #[local_ref]
-                            partitionbox -> gtk::Box {
-                                set_hexpand: true,
-                                set_orientation: gtk::Orientation::Vertical,
-                                set_spacing: 20,
-                            },
-
-                            gtk::Box {
-                                set_orientation: gtk::Orientation::Horizontal,
-                                set_spacing: 20,
-                                set_halign: gtk::Align::Center,
-                                set_margin_top: 12,
-
-                                gtk::Button {
-                                    add_css_class: "pill",
-                                    #[watch]
-                                    set_label: &gettext("Basic"),
-                                    set_halign: gtk::Align::Center,
-                                    connect_clicked[sender] => move |_| {
-                                        sender.input(PartitionMsg::SetMethod(PartitionMethod::Basic));
-                                    }
-                                },
-                                gtk::Button {
-                                    set_valign: gtk::Align::Center,
-                                    add_css_class: "pill",
-                                    connect_clicked[sender] => move |_| {
-                                        sender.input(PartitionMsg::Refresh);
-                                    },
-                                    adw::ButtonContent {
-                                        set_icon_name: "view-refresh-symbolic",
-                                        #[watch]
-                                        set_label: &gettext("Refresh")
-                                    }
-                                }
-                            }
-                        }
+                        PartitionMethod::Advanced => model.advanced_disks.widget().clone(),
                     },
 
                     // Encryption settings group
@@ -190,19 +114,12 @@ impl SimpleComponent for PartitionModel {
             },
         );
 
-        let advanced_disk_factory = FactoryVecDeque::builder()
-            .launch(gtk::Box::new(gtk::Orientation::Vertical, 20))
-            .forward(sender.input_sender(), |m| match m {
-                DiskPartitionMsg::Add(d) => PartitionMsg::AdvancedDisk(DiskPartitionMsg::Add(d)),
-                DiskPartitionMsg::Delete(d) => {
-                    PartitionMsg::AdvancedDisk(DiskPartitionMsg::Delete(d))
-                }
-            });
+        let advanced_disks = AdvancedPartitingModel::builder().launch(()).detach();
 
         let model = PartitionModel {
             basic_disks,
+            advanced_disks,
             disks_list: vec![],
-            advanced_disk_factory,
             method: PartitionMethod::Basic,
             schema: PartitionSchema::FullDisk(FullDiskOptions::default()),
             luks_password: luks_model,
@@ -216,7 +133,7 @@ impl SimpleComponent for PartitionModel {
 
         sender.input(PartitionMsg::Refresh);
 
-        let partitionbox = model.advanced_disk_factory.widget();
+        // let partitionbox = model.advanced_disk_factory.widget();
         let luksbox = model.luks_password.widget();
         let hibernationbox = model.hibernation.widget();
 
@@ -365,28 +282,9 @@ impl PartitionModel {
     fn refresh_partition_method(&mut self, disk_list: Vec<Disk>) {
         match self.method {
             PartitionMethod::Basic => self.basic_disks.emit(BasicPartitingMsg::Refresh(disk_list)),
-            PartitionMethod::Advanced => {
-                *MOUNTPOINT_LIST.write() =
-                    DEFAULT_MOUNTPOINTS.iter().map(|&s| s.to_owned()).collect();
-
-                let mut advansed_partition_groups_guard = self.advanced_disk_factory.guard();
-                advansed_partition_groups_guard.clear();
-
-                for disk in &disk_list {
-                    let part_factoryvec: FactoryVecDeque<Partition> =
-                        FactoryVecDeque::builder().launch_default().detach();
-
-                    advansed_partition_groups_guard.push_back(AdvancedDiskGroup {
-                        name: disk.name.to_string(),
-                        brand_name: get_disk_brand_name(&disk.name),
-                        partitions: part_factoryvec,
-                        creating_partition: false,
-                        disk_layout: DiskLayout::new(disk.id_path(), disk.size),
-                        add_partition_dialog: None,
-                    });
-                }
-                advansed_partition_groups_guard.drop();
-            }
+            PartitionMethod::Advanced => self
+                .advanced_disks
+                .emit(AdvancedPartitingMsg::Refresh(disk_list)),
         }
     }
 }

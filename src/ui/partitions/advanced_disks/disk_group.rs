@@ -2,16 +2,16 @@ use crate::is_disk_busy;
 use crate::modules::disk::{self, PartitionSize};
 use crate::ui::list::list_model::ListItemMsgGeneric;
 use crate::ui::partitions::DiskPartitionMsg;
-use crate::ui::partitions::advanced::add_partition_dialog::{
+use crate::ui::partitions::advanced_disks::add_partition_dialog::{
     AddPartitionDialogInit, AddPartitionDialogOutput,
 };
-use crate::ui::partitions::advanced::{LinuxFsUI, to_disko_str_ui};
-use crate::ui::partitions::partition_page::MOUNTPOINT_LIST;
+use crate::ui::partitions::advanced_disks::utils::{LinuxFsUI, to_disko_str_ui};
+use crate::ui::partitions::partition_page::{MOUNTPOINT_LIST, PARTITION_BROKER, PartitionMsg};
 use crate::{
     modules::disk::{DiskLayout, MiB, PartitionDef},
     ui::{
         list::list_model::ListItemMsg,
-        partitions::advanced::{
+        partitions::advanced_disks::{
             add_partition_dialog::{AddPartitionDialogInput, AddPartitionDialogModel},
             partition_row::{Partition, PartitionOut},
         },
@@ -186,7 +186,9 @@ impl FactoryComponent for AdvancedDiskGroup {
                 // TODO: display into UI about failed attempt
                 self.disk_layout = self.disk_layout.add_partition(partition_def).unwrap();
 
-                sender.output(DiskPartitionMsg::Add(self.disk_layout.clone()));
+                PARTITION_BROKER.send(PartitionMsg::AdvancedDisk(DiskPartitionMsg::Add(
+                    self.disk_layout.clone(),
+                )));
             }
             AdvancedDiskGroupMsg::DeletePartition(label) => {
                 let (index, partition) = self
@@ -220,7 +222,9 @@ impl FactoryComponent for AdvancedDiskGroup {
                 self.partitions.guard().remove(index);
                 self.disk_layout = self.disk_layout.remove_partition(&label).unwrap();
 
-                sender.output(DiskPartitionMsg::Delete(self.disk_layout.clone()));
+                PARTITION_BROKER.send(PartitionMsg::AdvancedDisk(DiskPartitionMsg::Delete(
+                    self.disk_layout.clone(),
+                )));
             }
         }
         self.update_view(widgets, sender);

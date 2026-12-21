@@ -11,7 +11,7 @@ use crate::modules::disk::{
     PartitionSize, SwapContent,
 };
 use crate::ui::list::list_model::{ListItem, ListItemGeneric};
-use crate::ui::partitions::advanced::{LinuxFsUI, Size, SizeUnit};
+use crate::ui::partitions::advanced_disks::utils::{LinuxFsUI, Size, SizeUnit};
 use crate::ui::partitions::partition_page::MOUNTPOINT_LIST;
 
 #[derive(Debug)]

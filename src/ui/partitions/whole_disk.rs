@@ -3,7 +3,7 @@ use relm4::{adw::prelude::*, factory::*, *};
 
 use crate::modules::disk::{self, Disk, GiB, KiB, PartitionSize};
 use crate::ui::partitions::PartitionMethod;
-use crate::ui::partitions::advanced::to_disko_str_ui;
+use crate::ui::partitions::advanced_disks::utils::to_disko_str_ui;
 use crate::ui::partitions::partition_page::{PARTITION_BROKER, PartitionMsg};
 use crate::{get_disk_brand_name, is_disk_busy};
 

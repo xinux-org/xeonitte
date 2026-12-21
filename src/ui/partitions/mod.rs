@@ -2,11 +2,11 @@ use serde::Serialize;
 
 use crate::modules::disk::DiskLayout;
 
-pub mod advanced;
-pub mod basic;
+pub mod advanced_disks;
 pub mod hibernation;
 pub mod luks_password;
 pub mod partition_page;
+pub mod whole_disk;
 
 #[derive(Debug, PartialEq, Eq, Clone)]
 pub enum PartitionMethod {
