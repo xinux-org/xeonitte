@@ -3,10 +3,8 @@ use super::layout::{DiskLayout, LayoutError, PartitionDef, layouts_to_nix_module
 use super::ops::LUKS_PASSWORD_FILE;
 use super::size::{GiB, PartitionSize, Size as DiskSize};
 use crate::modules::nix::NixModule;
-use crate::{
-    get_memory_size, get_storage_size,
-    ui::partitions::partition_page::{CustomPartition, FullDiskOptions, PartitionSchema},
-};
+use crate::ui::partitions::{CustomPartition, FullDiskOptions, PartitionSchema};
+use crate::{get_memory_size, get_storage_size};
 
 /// Convert a `PartitionSchema` (UI selection) into a `NixModule` ready to render.
 pub fn disko_from_schema(schema: &PartitionSchema) -> NixModule {

@@ -6,8 +6,9 @@ use crate::{
         install_mode::install_mode_model::{InstallModeModel, InstallModeMsg},
         keyboard::keyboard_model::{KeyboardModel, KeyboardMsg},
         list::list_model::{ListInit, ListModel, ListMsg},
-        partitions::partition_page::{
-            FullDiskOptions, PARTITION_BROKER, PartitionModel, PartitionMsg, PartitionSchema,
+        partitions::{
+            FullDiskOptions, PartitionSchema,
+            partition_page::{PARTITION_BROKER, PartitionModel, PartitionMsg},
         },
         quitdialog::QuitDialogModel,
         summary::summary_model::{SummaryModel, SummaryMsg},

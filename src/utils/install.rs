@@ -1,13 +1,13 @@
 use super::parse::ConfigType;
 use super::report::ErrorPhase;
 use crate::modules::nix::NixModule;
+use crate::ui::partitions::PartitionSchema;
 use crate::utils::flow::Choice;
 use crate::utils::make_config::{MakeConfig, makeconfig};
 use crate::{
     config::{SYSCONFDIR, TMPDIR},
     ui::{
         install::install_model::{INSTALL_BROKER, InstallMsg},
-        partitions::partition_page::PartitionSchema,
         window::{AppMsg, UserConfig},
     },
 };

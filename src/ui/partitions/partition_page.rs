@@ -1,7 +1,6 @@
 use gettextrs::gettext;
 use log::trace;
 use relm4::{MessageBroker, SharedState, adw::prelude::*, prelude::*};
-use serde::Serialize;
 use std::convert::identity;
 
 use crate::{
@@ -9,10 +8,8 @@ use crate::{
     modules::disk::{Disk, DiskLayout, LayoutError, validate_layouts},
     ui::{
         partitions::{
-            advanced::{
-                disk_group::{self, AdvancedDiskGroup},
-                partition_row::Partition,
-            },
+            DiskPartitionMsg, FullDiskOptions, PartitionMethod, PartitionSchema,
+            advanced::{disk_group::AdvancedDiskGroup, partition_row::Partition},
             basic::whole_disk::{BasicPartitingModel, BasicPartitingMsg},
             hibernation::Hibernation,
             luks_password::{LuksPasswordComponent, LuksPasswordMsg},
@@ -53,48 +50,7 @@ pub enum PartitionMsg {
     CheckSelected,
     Refresh,
     // Advanced page only
-    AdvancedDisk(AdvancedDiskMsg),
-}
-
-#[derive(Debug, PartialEq, Eq, Clone)]
-pub enum PartitionMethod {
-    Basic,
-    Advanced,
-}
-
-#[derive(Debug, Clone)]
-pub enum AdvancedDiskMsg {
-    Add(DiskLayout),
-    Delete(DiskLayout),
-}
-
-#[derive(Serialize, Debug, Clone, Default)]
-pub struct FullDiskOptions {
-    // usb-JMicron_XXXXXX
-    pub disk_id: String,
-    // nvme0n1
-    pub disk_name: String,
-    pub encryption: bool,
-    pub hibernation: bool,
-    pub passphrase: Option<String>,
-    pub disk_size: u64,
-}
-
-// Basic (single disk) & Advanced mode (multi disk)
-#[derive(Debug, Clone)]
-pub enum PartitionSchema {
-    FullDisk(FullDiskOptions),
-    Custom(Vec<DiskLayout>),
-}
-
-#[derive(Serialize, Debug, Clone)]
-pub struct CustomPartition {
-    pub format: Option<String>,
-    pub mountpoint: Option<String>,
-    pub device: String,
-    pub size: u64,
-    pub encrypt: bool,
-    pub is_full: bool,
+    AdvancedDisk(DiskPartitionMsg),
 }
 
 #[relm4::component(pub)]
@@ -237,11 +193,9 @@ impl SimpleComponent for PartitionModel {
         let advanced_disk_factory = FactoryVecDeque::builder()
             .launch(gtk::Box::new(gtk::Orientation::Vertical, 20))
             .forward(sender.input_sender(), |m| match m {
-                disk_group::AdvancedDiskGroupOut::AddDisk(d) => {
-                    PartitionMsg::AdvancedDisk(AdvancedDiskMsg::Add(d))
-                }
-                disk_group::AdvancedDiskGroupOut::DeleteDisk(d) => {
-                    PartitionMsg::AdvancedDisk(AdvancedDiskMsg::Delete(d))
+                DiskPartitionMsg::Add(d) => PartitionMsg::AdvancedDisk(DiskPartitionMsg::Add(d)),
+                DiskPartitionMsg::Delete(d) => {
+                    PartitionMsg::AdvancedDisk(DiskPartitionMsg::Delete(d))
                 }
             });
 
@@ -375,9 +329,9 @@ impl SimpleComponent for PartitionModel {
 }
 
 impl PartitionModel {
-    fn advanced_disk_msg(&mut self, msg: AdvancedDiskMsg) {
+    fn advanced_disk_msg(&mut self, msg: DiskPartitionMsg) {
         match msg {
-            AdvancedDiskMsg::Add(disk_layout) => {
+            DiskPartitionMsg::Add(disk_layout) => {
                 if let PartitionSchema::Custom(disks) = &self.schema.clone() {
                     // At start and every refresh, disk schemas will be empty.
                     // When partition added, it gives whole disk_layout from factory
@@ -390,7 +344,7 @@ impl PartitionModel {
                 }
                 // debug!("Current schema: {:#?}", self.schema);
             }
-            AdvancedDiskMsg::Delete(disk_layout) => {
+            DiskPartitionMsg::Delete(disk_layout) => {
                 if let PartitionSchema::Custom(disks) = &self.schema {
                     let mut disks_new = disks.clone();
                     disks_new.retain(|d| d.device.ne(&disk_layout.device));

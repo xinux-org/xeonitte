@@ -1,7 +1,8 @@
-use crate::ui::partitions::partition_page::CustomPartition;
 use adw::prelude::*;
 use gettextrs::gettext;
 use relm4::{factory::*, *};
+
+use crate::ui::partitions::CustomPartition;
 
 pub struct Partition {
     name: String,

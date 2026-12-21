@@ -1,4 +1,4 @@
-use crate::ui::partitions::partition_page::{FullDiskOptions, PartitionSchema};
+use crate::ui::partitions::{FullDiskOptions, PartitionSchema};
 use crate::ui::summary::summary_factory::Partition;
 use crate::ui::window::{AppMsg, UserConfig};
 use adw::prelude::*;

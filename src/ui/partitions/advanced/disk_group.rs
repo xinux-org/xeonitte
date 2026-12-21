@@ -1,6 +1,7 @@
 use crate::is_disk_busy;
 use crate::modules::disk::{self, PartitionSize};
 use crate::ui::list::list_model::ListItemMsgGeneric;
+use crate::ui::partitions::DiskPartitionMsg;
 use crate::ui::partitions::advanced::add_partition_dialog::{
     AddPartitionDialogInit, AddPartitionDialogOutput,
 };
@@ -43,17 +44,11 @@ pub enum AdvancedDiskGroupMsg {
     AddPartition(PartitionDef),
 }
 
-#[derive(Debug)]
-pub enum AdvancedDiskGroupOut {
-    AddDisk(DiskLayout),
-    DeleteDisk(DiskLayout),
-}
-
 #[relm4::factory(pub)]
 impl FactoryComponent for AdvancedDiskGroup {
     type Init = AdvancedDiskGroup;
     type Input = AdvancedDiskGroupMsg;
-    type Output = AdvancedDiskGroupOut;
+    type Output = DiskPartitionMsg;
     type ParentWidget = gtk::Box;
     type CommandOutput = ();
 
@@ -191,7 +186,7 @@ impl FactoryComponent for AdvancedDiskGroup {
                 // TODO: display into UI about failed attempt
                 self.disk_layout = self.disk_layout.add_partition(partition_def).unwrap();
 
-                sender.output(AdvancedDiskGroupOut::AddDisk(self.disk_layout.clone()));
+                sender.output(DiskPartitionMsg::Add(self.disk_layout.clone()));
             }
             AdvancedDiskGroupMsg::DeletePartition(label) => {
                 let (index, partition) = self
@@ -225,7 +220,7 @@ impl FactoryComponent for AdvancedDiskGroup {
                 self.partitions.guard().remove(index);
                 self.disk_layout = self.disk_layout.remove_partition(&label).unwrap();
 
-                sender.output(AdvancedDiskGroupOut::DeleteDisk(self.disk_layout.clone()));
+                sender.output(DiskPartitionMsg::Delete(self.disk_layout.clone()));
             }
         }
         self.update_view(widgets, sender);
