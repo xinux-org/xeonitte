@@ -20,6 +20,13 @@ pub enum DiskPartitionMsg {
     Delete(DiskLayout),
 }
 
+// Basic (single disk) & Advanced mode (multi disk)
+#[derive(Debug, Clone)]
+pub enum PartitionSchema {
+    FullDisk(FullDiskOptions),
+    Custom(Vec<DiskLayout>),
+}
+
 #[derive(Serialize, Debug, Clone, Default)]
 pub struct FullDiskOptions {
     // usb-JMicron_XXXXXX
@@ -32,13 +39,9 @@ pub struct FullDiskOptions {
     pub disk_size: u64,
 }
 
-// Basic (single disk) & Advanced mode (multi disk)
-#[derive(Debug, Clone)]
-pub enum PartitionSchema {
-    FullDisk(FullDiskOptions),
-    Custom(Vec<DiskLayout>),
-}
-
+#[deprecated(
+    note = "Custom parition handled in src/modules/disk/generate.rs and this will be removed"
+)]
 #[derive(Serialize, Debug, Clone)]
 pub struct CustomPartition {
     pub format: Option<String>,
