@@ -40,6 +40,7 @@ impl SimpleComponent for WelcomeModel {
                     set_vexpand: true,
                     set_valign: gtk::Align::Center,
                     set_orientation: gtk::Orientation::Vertical,
+                    set_height_request: 444,
                     set_spacing: 20,
                     gtk::Label {
                         #[watch]

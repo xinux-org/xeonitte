@@ -11,12 +11,14 @@ pub static DIALOG_BROKER: MessageBroker<DialogMsg> = MessageBroker::new();
 #[derive(Debug)]
 pub struct Dialog {
     visible: bool,
+    selected: bool,
     selector: Controller<Selector>,
 }
 
 #[derive(Debug)]
 pub enum DialogMsg {
     ShowSearch(bool),
+    Selected(bool),
     ToggleSearch,
 }
 
@@ -31,7 +33,6 @@ impl SimpleComponent for Dialog {
             set_title: &gettext("List of keyboard layouts"),
             set_follows_content_size: true,
             set_presentation_mode: adw::DialogPresentationMode::Floating,
-
             #[wrap(Some)]
             set_child = &adw::ToolbarView {
                 add_top_bar = &adw::HeaderBar {
@@ -47,15 +48,27 @@ impl SimpleComponent for Dialog {
                             sender.input(DialogMsg::ToggleSearch);
                         }
                     },
-                    pack_end = &gtk::Button {
-                        set_label: &gettext("Add"),
-                        add_css_class: "suggested-action",
-                        connect_clicked[sender] => move |_| {
+                    pack_end = if model.selected {
+                        gtk::Button {
+                            set_icon_name: "object-select",
+                            add_css_class: "suggested-action",
+                            add_css_class: "circular",
+                            connect_clicked[sender] => move |_| {
+                        }
+                    }} else {
+                        gtk::Button {
+                            // set_icon_name: "window-close",
+                            add_css_class: "circular",
+                            add_css_class: "raised",
+                            connect_clicked[sender] => move |_| {
+                            },
+                            gtk::Image {
+                                set_icon_name: Some("window-close"),
+                                set_pixel_size: 24,
+                            },
                         }
                     }
-                }
-
-                ,
+                },
                 #[wrap(Some)]
                 set_content = &gtk::Box {
                     set_margin_all: 20,
@@ -82,6 +95,7 @@ impl SimpleComponent for Dialog {
 
         let model = Dialog {
             visible: false,
+            selected: false,
             selector,
         };
         let widgets = view_output!();
@@ -92,6 +106,7 @@ impl SimpleComponent for Dialog {
         match msg {
             DialogMsg::ToggleSearch => self.selector.emit(SelectorMsg::ToggleSearch),
             DialogMsg::ShowSearch(bool) => self.selector.emit(SelectorMsg::ShowSearch(bool)),
+            DialogMsg::Selected(is_selected) => self.selected = is_selected,
         }
     }
 }
