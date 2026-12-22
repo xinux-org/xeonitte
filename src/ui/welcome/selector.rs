@@ -64,6 +64,7 @@ pub struct SelectorInit {
     pub default: Option<usize>,
     pub list: Vec<String>,
     pub search_placeholder: Option<String>,
+    pub show_search: bool,
 }
 
 #[derive(Debug)]
@@ -150,7 +151,7 @@ impl SimpleComponent for Selector {
 
         let model = Selector {
             search_text: None,
-            show_search: false,
+            show_search: init.show_search,
             search_placeholder: init.search_placeholder,
             rows,
         };

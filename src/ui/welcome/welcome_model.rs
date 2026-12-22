@@ -71,6 +71,7 @@ impl SimpleComponent for WelcomeModel {
                 default: default_index,
                 list: formatted_languages.clone(),
                 search_placeholder: None,
+                show_search: false,
             })
             .forward(sender.input_sender(), move |msg| match msg {
                 SelectorRowOutput::Select(index) => {

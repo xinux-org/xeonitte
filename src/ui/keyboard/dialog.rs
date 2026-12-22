@@ -18,15 +18,17 @@ pub struct Dialog {
 #[derive(Debug)]
 pub enum DialogMsg {
     ShowSearch(bool),
-    Selected(bool),
+    Select(String),
     ToggleSearch,
+    Close,
 }
 
 #[relm4::component(pub)]
-impl SimpleComponent for Dialog {
+impl Component for Dialog {
     type Init = ();
     type Input = DialogMsg;
     type Output = KeyboardMsg;
+    type CommandOutput = ();
 
     view! {
         dialog =  adw::Dialog {
@@ -35,43 +37,32 @@ impl SimpleComponent for Dialog {
             set_presentation_mode: adw::DialogPresentationMode::Floating,
             #[wrap(Some)]
             set_child = &adw::ToolbarView {
+                set_margin_all: 4,
                 add_top_bar = &adw::HeaderBar {
                     set_show_end_title_buttons: false,
                     #[wrap(Some)]
                     set_title_widget = &adw::WindowTitle {
-                        set_title: &gettext("Add new keyboard layout"),
+                        set_title: &gettext("Add keyboard layout"),
                     },
                     pack_start = &gtk::Button {
-                        set_icon_name: "system-search",
-                        add_css_class: "circular",
+                        set_label: "Back",
                         connect_clicked[sender] => move |_| {
-                            sender.input(DialogMsg::ToggleSearch);
+                            sender.input(DialogMsg::Close);
                         }
                     },
-                    pack_end = if model.selected {
-                        gtk::Button {
-                            set_icon_name: "object-select",
-                            add_css_class: "suggested-action",
-                            add_css_class: "circular",
-                            connect_clicked[sender] => move |_| {
-                        }
-                    }} else {
-                        gtk::Button {
-                            // set_icon_name: "window-close",
-                            add_css_class: "circular",
-                            add_css_class: "raised",
-                            connect_clicked[sender] => move |_| {
-                            },
-                            gtk::Image {
-                                set_icon_name: Some("window-close"),
-                                set_pixel_size: 24,
-                            },
-                        }
+                    pack_end = &gtk::Button {
+                        set_label: "Apply",
+                        add_css_class: "suggested-action",
+                        #[watch]
+                        set_sensitive: model.selected,
+                        connect_clicked[sender] => move |_| {
+                            sender.input(DialogMsg::Select("".into()));
+                        },
                     }
                 },
                 #[wrap(Some)]
                 set_content = &gtk::Box {
-                    set_margin_all: 20,
+                    set_margin_all: 8,
                     model.selector.widget(),
                 }
             }
@@ -88,6 +79,7 @@ impl SimpleComponent for Dialog {
                 default: None,
                 list: vec![],
                 search_placeholder: Some("Search layouts".into()),
+                show_search: true,
             })
             .forward(sender.output_sender(), move |msg| match msg {
                 SelectorRowOutput::Select(index) => KeyboardMsg::SetSelected(None),
@@ -102,11 +94,20 @@ impl SimpleComponent for Dialog {
         ComponentParts { model, widgets }
     }
 
-    fn update(&mut self, msg: Self::Input, _sender: ComponentSender<Self>) {
+    fn update_with_view(
+        &mut self,
+        widgets: &mut Self::Widgets,
+        msg: Self::Input,
+        sender: ComponentSender<Self>,
+        root: &Self::Root,
+    ) {
         match msg {
             DialogMsg::ToggleSearch => self.selector.emit(SelectorMsg::ToggleSearch),
             DialogMsg::ShowSearch(bool) => self.selector.emit(SelectorMsg::ShowSearch(bool)),
-            DialogMsg::Selected(is_selected) => self.selected = is_selected,
+            DialogMsg::Select(key) => self.selected = true,
+            DialogMsg::Close => {
+                widgets.dialog.close();
+            }
         }
     }
 }
