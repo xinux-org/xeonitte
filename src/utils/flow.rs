@@ -55,6 +55,7 @@ impl Flow {
                     root: true,
                     hostname: false,
                 },
+                Partitioning,
                 List {
                     multiple: true,
                     required: false,
@@ -122,7 +123,6 @@ impl Flow {
                         },
                     ],
                 },
-                Partitioning,
                 Summary,
             ],
         };

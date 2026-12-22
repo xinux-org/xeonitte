@@ -7,7 +7,7 @@ use crate::{
         keyboard::keyboard_model::{KeyboardModel, KeyboardMsg},
         list::list_model::{ListInit, ListModel, ListMsg},
         partitions::{
-            FullDiskOptions, PartitionSchema,
+            FullDiskOptions, PartitionMethod, PartitionSchema,
             partition_page::{PARTITION_BROKER, PartitionModel, PartitionMsg},
         },
         quitdialog::QuitDialogModel,
@@ -50,6 +50,7 @@ pub struct AppModel {
     carousel: adw::Carousel,
     carouselpages: Vec<Step>,
     current_page: u32,
+    info_banner: String,
 
     languageconfig: Option<String>,
     keyboardconfig: Option<String>,
@@ -71,6 +72,8 @@ pub struct UserConfig {
     pub autologin: bool,
 }
 
+pub static APP_BROKER: MessageBroker<AppMsg> = MessageBroker::new();
+
 #[derive(Debug)]
 pub enum AppMsg {
     QuitDialog,
@@ -85,6 +88,7 @@ pub enum AppMsg {
     SetUserConfig(Option<UserConfig>),
     SetStackPageConfig(Flow),
     SetListConfig(String, HashMap<String, Choice>),
+    SetInFoBanner(String),
 
     Install,
     FinishInstall,
@@ -216,6 +220,15 @@ impl Component for AppModel {
                                 }
                             }
                         }
+                    },
+
+                    adw::Banner {
+                        // set_css_classes: &["error"],
+                        #[watch]
+                        set_revealed: model.partition.model().method() == &PartitionMethod::Advanced,
+                        // Used in advanced parititing
+                        #[watch]
+                        set_title: &model.info_banner,
                     },
 
                     #[transition(SlideLeftRight)]
@@ -441,12 +454,14 @@ impl Component for AppModel {
             list: HashMap::new(),
             listconfig: HashMap::new(),
             error: errorpage,
+
             quitdialog,
             can_go_back: true,
             can_go_forward: false,
             carousel: adw::Carousel::new(),
             carouselpages: Vec::new(),
             current_page: 0,
+
             installworker,
             languageconfig: None,
             keyboardconfig: None,
@@ -454,6 +469,7 @@ impl Component for AppModel {
             disk_schema: PartitionSchema::FullDisk(FullDiskOptions::default()),
             userconfig: None,
             disko_config: NixModule::new(),
+            info_banner: String::new(),
         };
 
         let main_carousel = &model.carousel;
@@ -655,6 +671,7 @@ impl Component for AppModel {
                 self.stack_page = StackPage::Error;
                 self.error.emit(ErrorMsg::Show(phase, message));
             }
+            AppMsg::SetInFoBanner(i) => self.info_banner = i,
         }
     }
     fn shutdown(&mut self, _widgets: &mut Self::Widgets, _output: Sender<Self::Output>) {}

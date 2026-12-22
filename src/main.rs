@@ -5,7 +5,11 @@ use relm4::{
     RelmApp, adw,
     gtk::{self, gio, glib, prelude::ApplicationExt},
 };
-use xeonitte::{config::RESOURCES_FILE, setup_gettext, setup_logger, ui::window::AppModel};
+use xeonitte::{
+    config::RESOURCES_FILE,
+    setup_gettext, setup_logger,
+    ui::window::{APP_BROKER, AppModel},
+};
 
 mod icon_names {
     pub use shipped::*; // Include all shipped icons by default
@@ -41,7 +45,7 @@ fn main() -> anyhow::Result<()> {
         gio::ApplicationFlags::empty(),
     );
     app.set_resource_base_path(Some("/uz/xinux/Xeonitte"));
-    let app = RelmApp::from_app(app);
+    let app = RelmApp::from_app(app).with_broker(&APP_BROKER);
     app.run::<AppModel>(());
 
     Ok(())

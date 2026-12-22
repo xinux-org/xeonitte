@@ -1,9 +1,10 @@
+use gettextrs::gettext;
 use log::trace;
 use relm4::{MessageBroker, SharedState, adw::prelude::*, prelude::*};
 use std::convert::identity;
 
 use crate::{
-    modules::disk::{Disk, validate_layouts},
+    modules::disk::{Disk, DiskLayout, LayoutError, validate_layouts},
     ui::{
         partitions::{
             DiskPartitionMsg, FullDiskOptions, PartitionMethod, PartitionSchema,
@@ -13,7 +14,7 @@ use crate::{
             whole_disk::{BasicPartitingModel, BasicPartitingMsg},
         },
         templates::base::BaseComponent,
-        window::AppMsg,
+        window::{APP_BROKER, AppMsg},
     },
 };
 
@@ -246,39 +247,72 @@ impl SimpleComponent for PartitionModel {
 }
 
 impl PartitionModel {
+    pub fn method(&self) -> &PartitionMethod {
+        &self.method
+    }
+
+    pub fn schema(&self) -> &PartitionSchema {
+        &self.schema
+    }
+
+    fn validate_layouts(&self, l: &[DiskLayout]) {
+        if l.is_empty() {
+            APP_BROKER.send(AppMsg::SetInFoBanner(gettext("No disk configured yet")));
+            return;
+        }
+
+        APP_BROKER.send(AppMsg::SetCanGoForward(
+            validate_layouts(l).is_ok() && !l.is_empty(),
+        ));
+
+        match validate_layouts(l) {
+            Ok(()) => {
+                // All requrements passed
+                APP_BROKER.send(AppMsg::SetPartitionConfig(self.schema().clone()));
+                APP_BROKER.send(AppMsg::SetInFoBanner(gettext("Ready to install!")));
+            }
+            Err(LayoutError::MissingMountpoints(mnts)) => {
+                APP_BROKER.send(AppMsg::SetInFoBanner(
+                    gettext("Missing %d partitions").replace("%d", &mnts.join(" ")),
+                ));
+            }
+            Err(why) => {
+                APP_BROKER.send(AppMsg::SetInFoBanner(gettext(why.to_string())));
+            }
+        };
+    }
+
     fn advanced_disk_msg(&mut self, msg: DiskPartitionMsg) {
-        match msg {
-            DiskPartitionMsg::Add(disk_layout) => {
-                if let PartitionSchema::Custom(disks) = &self.schema.clone() {
-                    // At start and every refresh, disk schemas will be empty.
-                    // When partition added, it gives whole disk_layout from factory
-                    // Replace old disks when new partition added
-                    let mut disks_new = disks.clone();
+        if let PartitionSchema::Custom(disks) = &self.schema {
+            // At start and every refresh, disk schemas will be empty.
+            // When partition added, it gives whole disk_layout from factory
+            // Replace old disks when new partition added
+            let mut disks_new = disks.clone();
+
+            match msg {
+                DiskPartitionMsg::Add(disk_layout) => {
                     disks_new.retain(|d| d.device.ne(&disk_layout.device));
                     disks_new.push(disk_layout);
-
-                    self.schema = PartitionSchema::Custom(disks_new);
                 }
-                // debug!("Current schema: {:#?}", self.schema);
-            }
-            DiskPartitionMsg::Delete(disk_layout) => {
-                if let PartitionSchema::Custom(disks) = &self.schema {
-                    let mut disks_new = disks.clone();
+                DiskPartitionMsg::Delete(disk_layout) => {
                     disks_new.retain(|d| d.device.ne(&disk_layout.device));
 
                     // Every partition delete action we have to update new disk layout.
-                    // if no mountpoints left on disk then do not add it againu
+                    // if no mountpoints left on disk then do not add it again
                     if !disk_layout.mountpoints().collect::<Vec<&str>>().is_empty() {
                         disks_new.push(disk_layout);
                     }
-
-                    // Update schema list
-                    // debug!("PartitionMsg::DeleteDisk: {:#?}", disks_new);
-                    self.schema = PartitionSchema::Custom(disks_new);
                 }
             }
+
+            // Validatadion for UI. Shows Info adw::Banner in main window.rs
+            self.validate_layouts(&disks_new);
+
+            // Update schema list
+            self.schema = PartitionSchema::Custom(disks_new);
         }
     }
+
     fn refresh_partition_method(&mut self, disk_list: Vec<Disk>) {
         match self.method {
             PartitionMethod::Basic => self.basic_disks.emit(BasicPartitingMsg::Refresh(disk_list)),

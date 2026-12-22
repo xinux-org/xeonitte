@@ -10,6 +10,7 @@ use crate::ui::partitions::advanced_disks::partition_row::Partition;
 use crate::ui::partitions::partition_page::{
     DEFAULT_MOUNTPOINTS, MOUNTPOINT_LIST, PARTITION_BROKER, PartitionMsg,
 };
+use crate::ui::window::{APP_BROKER, AppMsg};
 
 pub mod add_partition_dialog;
 pub mod disk_group;
@@ -48,36 +49,6 @@ impl Component for AdvancedPartitingModel {
                 set_label: &gettext("Select partitions"),
                 add_css_class: "title-1"
             },
-                // TODO. Maybe write code calling validate_layouts only one time?
-    //             gtk::Button {
-    //                 #[watch]
-    //                 set_css_classes: if let PartitionSchema::Custom(disks) = &model.schema && !disks.is_empty() {
-    //                     match validate_layouts(disks) {
-    //                         Ok(()) => &["pill", "success"],
-    //                         Err(_why) => &["pill", "error"]
-    //                     }
-    //                 } else {&["pill", "error"]},
-    //                 set_can_target: false,
-    //                 gtk::Label {
-    //                     #[watch]
-    //                     set_markup: &if let PartitionSchema::Custom(disks) = &model.schema && !disks.is_empty() {
-    //                         match validate_layouts(disks) {
-    //                             Ok(()) => {
-    //                                 // All requrements passed
-    //                                 sender.output(AppMsg::SetCanGoForward(true));
-    //                                 sender
-    //                                     .output(AppMsg::SetPartitionConfig(model.schema.clone()));
-    //
-    //                                 gettext("Ready to install!")
-    //                             },
-    //                             Err(LayoutError::MissingMountpoints(mnts)) => {
-    //                                 gettext("Missing %d partitions").replace("%d", &mnts.join(" "))
-    //                             },
-    //                             Err(why) => why.to_string()
-    //                         }
-    //                     } else {gettext("No disk configured yet")},
-    //                 }
-    //             },
 
             #[local_ref]
             partitionbox -> gtk::Box {
@@ -137,6 +108,9 @@ impl Component for AdvancedPartitingModel {
     }
 
     fn update(&mut self, message: Self::Input, _sender: ComponentSender<Self>, _root: &Self::Root) {
+        if self.advanced_disk_factory.is_empty() {
+            APP_BROKER.send(AppMsg::SetInFoBanner(gettext("No disk configured yet")));
+        }
         match message {
             AdvancedPartitingMsg::Refresh(disks) => {
                 *MOUNTPOINT_LIST.write() =
