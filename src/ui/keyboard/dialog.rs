@@ -10,7 +10,7 @@ pub static DIALOG_BROKER: MessageBroker<DialogMsg> = MessageBroker::new();
 
 #[derive(Debug)]
 pub struct Dialog {
-    visible: bool,
+    // visible: bool,
     selected: bool,
     selector: Controller<Selector>,
 }
@@ -86,7 +86,7 @@ impl Component for Dialog {
             });
 
         let model = Dialog {
-            visible: false,
+            // visible: false,
             selected: false,
             selector,
         };
