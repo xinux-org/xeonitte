@@ -1,4 +1,5 @@
 use crate::ui::keyboard::dialog::{DIALOG_BROKER, Dialog, DialogMsg};
+use crate::ui::welcome::selector::SelectorInit;
 use crate::ui::{templates::base::BaseSeparator, window::AppMsg};
 use crate::utils::report::ErrorPhase;
 use adw::prelude::*;
@@ -215,12 +216,148 @@ impl Component for KeyboardModel {
             }
         }
         layoutvec.sort_by(|a, b| a.title.cmp(&b.title));
+        let mut countries = layoutvec
+            .clone()
+            .iter()
+            .map(|layout| layout.language.clone())
+            .filter(|x| x != "custom")
+            .collect::<Vec<_>>();
+        countries.dedup();
+        println!("Pre sort");
+        countries.sort_by(|a, b| {
+            let aname = gnome_desktop::country_from_code(&a.to_uppercase(), None)
+                .map(|x| x.to_string())
+                .or_else(|| {
+                    layoutvec
+                        .iter()
+                        .find(|layout| &layout.language == a)
+                        .and_then(|layout| {
+                            layout.title.split('(').nth(0).map(|s| s.trim().to_string())
+                        })
+                });
+            let bname = gnome_desktop::country_from_code(&b.to_uppercase(), None)
+                .map(|x| x.to_string())
+                .or_else(|| {
+                    layoutvec
+                        .iter()
+                        .find(|layout| &layout.language == b)
+                        .and_then(|layout| {
+                            layout.title.split('(').nth(0).map(|s| s.trim().to_string())
+                        })
+                });
+            aname.cmp(&bname)
+        });
+        println!("Post sort");
+
+        // layout title and custom name to show in selector
+        let mut layouts: Vec<(String, String)> = vec![];
+        for country in countries {
+            // let possible_country = model
+            //     .layouts
+            //     .iter()
+            //     .find(|layout| layout.language == country)
+            //     .and_then(|layout| layout.title.split('(').nth(0).map(|s| s.trim().to_string()))
+            //     .clone();
+            // dbg!(&possible_country);
+            // dbg!(&country);
+            // view! {
+            //     expander = adw::ExpanderRow {
+            //         set_title: &gnome_desktop::country_from_code(&country.to_uppercase(), None)
+            //             .map(|x| x.to_string())
+            //             .or(possible_country)
+            //             .unwrap_or_else(|| {
+            //                 trace!("Country name can't be found for {}", country);
+            //                 String::from("Unknown")}),
+            //     }
+            // }
+
+            for layout in layoutvec
+                .clone()
+                .into_iter()
+                .filter(|l| l.language == country)
+            {
+                layouts.push((layout.title.clone(), layout.name.clone()));
+                dbg!(layout.name.clone());
+                // dbg!(layout.title.clone());
+                // view! {
+                //     row = adw::PreferencesRow {
+                //         set_title: &layout.name,
+                //         // set_subtitle: &layout,
+                //         set_activatable: true,
+                //         // set_subtitle: &locale
+                //         #[wrap(Some)]
+                //         set_child = &gtk::Box {
+                //             set_orientation: gtk::Orientation::Horizontal,
+                //             set_spacing: 6,
+                //             set_margin_start: 15,
+                //             set_margin_end: 7,
+                //             set_margin_top: 15,
+                //             set_margin_bottom: 15,
+                //             gtk::Label {
+                //                 set_label: &layout.name,
+                //             },
+                //             #[template]
+                //             BaseSeparator,
+                //             gtk::CheckButton {
+                //                 set_halign: gtk::Align::End,
+                //                 set_group: Some(&model.selectiongroup),
+                //                 connect_toggled[sender, layout = layout.clone()] => move |x| {
+                //                     if x.is_active() {
+                //                         sender.input(KeyboardMsg::SetSelected(Some(layout.title.clone())))
+                //                     }
+                //                 }
+                //             }
+                //         }
+                //     }
+                // }
+                // expander
+                //     .first_child()
+                //     .and_then(|w| w.last_child())
+                //     .and_then(|w| w.first_child())
+                //     .and_then(|w| w.downcast::<gtk::ListBox>().ok())
+                //     .map(|lb| {
+                //         let sender = sender.clone();
+                //         lb.connect_row_activated(move |_, x| {
+                //             x.child()
+                //                 .and_then(|w| w.downcast::<gtk::Box>().ok())
+                //                 .and_then(|b| b.last_child())
+                //                 .and_then(|w| w.downcast::<gtk::CheckButton>().ok())
+                //                 .map_or_else(
+                //                     || {
+                //                         sender.output(AppMsg::error(
+                //                             ErrorPhase::Setup,
+                //                             "Keyboard check button widget not found",
+                //                         ));
+                //                     },
+                //                     |checkbutton| checkbutton.set_active(true),
+                //                 );
+                //         });
+                //     })
+                //     .unwrap_or_else(|| {
+                //         sender.output(AppMsg::error(
+                //             ErrorPhase::Setup,
+                //             "Keyboard expander row widget not found",
+                //         ));
+                //     });
+                // expander.add_row(&row);
+            }
+            // kbdbox.append(&expander);
+            // model.expanders.push(expander);
+        }
         let dialog = Dialog::builder()
-            .launch_with_broker((), &DIALOG_BROKER)
+            .launch_with_broker(
+                SelectorInit {
+                    default: None,
+                    list: layouts,
+                    search_placeholder: Some("Find layout".into()),
+                    show_search: true,
+                },
+                &DIALOG_BROKER,
+            )
             .detach();
 
         let keyboard_settings = gtk::gio::Settings::new(GIO_INPUT_SOURCES);
-        let mut model = KeyboardModel {
+        let model = KeyboardModel {
             xkb,
             language: Some("en".into()),
             country: Some("us".into()),
@@ -234,138 +371,12 @@ impl Component for KeyboardModel {
             dialog,
         };
 
-        let kbdbox = gtk::ListBox::new();
-        let shortkbdbox = gtk::ListBox::new();
-
-        let mut countries = model
-            .layouts
-            .clone()
-            .iter()
-            .map(|layout| layout.language.clone())
-            .filter(|x| x != "custom")
-            .collect::<Vec<_>>();
-        countries.dedup();
-        println!("Pre sort");
-        countries.sort_by(|a, b| {
-            let aname = gnome_desktop::country_from_code(&a.to_uppercase(), None)
-                .map(|x| x.to_string())
-                .or_else(|| {
-                    model
-                        .layouts
-                        .iter()
-                        .find(|layout| &layout.language == a)
-                        .and_then(|layout| {
-                            layout.title.split('(').nth(0).map(|s| s.trim().to_string())
-                        })
-                });
-            let bname = gnome_desktop::country_from_code(&b.to_uppercase(), None)
-                .map(|x| x.to_string())
-                .or_else(|| {
-                    model
-                        .layouts
-                        .iter()
-                        .find(|layout| &layout.language == b)
-                        .and_then(|layout| {
-                            layout.title.split('(').nth(0).map(|s| s.trim().to_string())
-                        })
-                });
-            aname.cmp(&bname)
-        });
-        println!("Post sort");
-
-        for country in countries {
-            let possible_country = model
-                .layouts
-                .iter()
-                .find(|layout| layout.language == country)
-                .and_then(|layout| layout.title.split('(').nth(0).map(|s| s.trim().to_string()))
-                .clone();
-            view! {
-                expander = adw::ExpanderRow {
-                    set_title: &gnome_desktop::country_from_code(&country.to_uppercase(), None)
-                        .map(|x| x.to_string())
-                        .or(possible_country)
-                        .unwrap_or_else(|| {
-                            trace!("Country name can't be found for {}", country);
-                            String::from("Unknown")}),
-                }
-            }
-
-            for layout in model
-                .layouts
-                .clone()
-                .into_iter()
-                .filter(|l| l.language == country)
-            {
-                view! {
-                    row = adw::PreferencesRow {
-                        set_title: &layout.name,
-                        // set_subtitle: &layout,
-                        set_activatable: true,
-                        // set_subtitle: &locale
-                        #[wrap(Some)]
-                        set_child = &gtk::Box {
-                            set_orientation: gtk::Orientation::Horizontal,
-                            set_spacing: 6,
-                            set_margin_start: 15,
-                            set_margin_end: 7,
-                            set_margin_top: 15,
-                            set_margin_bottom: 15,
-                            gtk::Label {
-                                set_label: &layout.name,
-                            },
-                            #[template]
-                            BaseSeparator,
-                            gtk::CheckButton {
-                                set_halign: gtk::Align::End,
-                                set_group: Some(&model.selectiongroup),
-                                connect_toggled[sender, layout = layout.clone()] => move |x| {
-                                    if x.is_active() {
-                                        sender.input(KeyboardMsg::SetSelected(Some(layout.title.clone())))
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-                expander
-                    .first_child()
-                    .and_then(|w| w.last_child())
-                    .and_then(|w| w.first_child())
-                    .and_then(|w| w.downcast::<gtk::ListBox>().ok())
-                    .map(|lb| {
-                        let sender = sender.clone();
-                        lb.connect_row_activated(move |_, x| {
-                            x.child()
-                                .and_then(|w| w.downcast::<gtk::Box>().ok())
-                                .and_then(|b| b.last_child())
-                                .and_then(|w| w.downcast::<gtk::CheckButton>().ok())
-                                .map_or_else(
-                                    || {
-                                        sender.output(AppMsg::error(
-                                            ErrorPhase::Setup,
-                                            "Keyboard check button widget not found",
-                                        ));
-                                    },
-                                    |checkbutton| checkbutton.set_active(true),
-                                );
-                        });
-                    })
-                    .unwrap_or_else(|| {
-                        sender.output(AppMsg::error(
-                            ErrorPhase::Setup,
-                            "Keyboard expander row widget not found",
-                        ));
-                    });
-                expander.add_row(&row);
-            }
-            kbdbox.append(&expander);
-            model.expanders.push(expander);
-        }
+        // let kbdbox = gtk::ListBox::new();
+        // let shortkbdbox = gtk::ListBox::new();
 
         let widgets = view_output!();
         // widgets.kbdstack.set_vhomogeneous(false);
-        model.shortkbdbox = shortkbdbox;
+        // model.shortkbdbox = shortkbdbox;
 
         ComponentParts { model, widgets }
     }
@@ -378,15 +389,15 @@ impl Component for KeyboardModel {
         root: &Self::Root,
     ) {
         match message {
-            KeyboardMsg::SetSelected(layout) => {
-                self.selectiongroup.set_active(layout.is_none());
-                sender.output(AppMsg::SetCanGoForward(layout.is_some()));
+            KeyboardMsg::SetSelected(layout_title) => {
+                self.selectiongroup.set_active(layout_title.is_none());
+                sender.output(AppMsg::SetCanGoForward(layout_title.is_some()));
 
-                if layout.is_some() {
-                    sender.output(AppMsg::SetKeyboardConfig(layout.clone()));
+                if layout_title.is_some() {
+                    sender.output(AppMsg::SetKeyboardConfig(layout_title.clone()));
                 }
 
-                self.selected = layout;
+                self.selected = layout_title;
                 if let Some(selected) = &self.selected {
                     let selected_xkb: [(&str, &String); 1] = [("xkb", selected)];
                     self.keyboard_settings

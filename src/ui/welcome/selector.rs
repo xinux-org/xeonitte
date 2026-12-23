@@ -49,6 +49,9 @@ impl FactoryComponent for SelectorRow {
             gtk::Label {
                 #[watch]
                 set_label: &self.value,
+                set_max_width_chars: 30,
+                set_ellipsize: gtk::pango::EllipsizeMode::End,
+                set_hexpand: true,
                 set_halign: gtk::Align::Start,
             },
         }

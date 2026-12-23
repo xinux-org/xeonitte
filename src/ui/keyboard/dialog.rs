@@ -25,7 +25,7 @@ pub enum DialogMsg {
 
 #[relm4::component(pub)]
 impl Component for Dialog {
-    type Init = ();
+    type Init = SelectorInit;
     type Input = DialogMsg;
     type Output = KeyboardMsg;
     type CommandOutput = ();
@@ -63,6 +63,7 @@ impl Component for Dialog {
                 #[wrap(Some)]
                 set_content = &gtk::Box {
                     set_margin_all: 8,
+                    set_height_request: 437,
                     model.selector.widget(),
                 }
             }
@@ -70,20 +71,16 @@ impl Component for Dialog {
     }
 
     fn init(
-        _init: Self::Init,
+        init: Self::Init,
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
-        let selector = Selector::builder()
-            .launch(SelectorInit {
-                default: None,
-                list: vec![],
-                search_placeholder: Some("Search layouts".into()),
-                show_search: true,
-            })
-            .forward(sender.output_sender(), move |msg| match msg {
-                SelectorRowOutput::Select(index) => KeyboardMsg::SetSelected(None),
-            });
+        let selector = Selector::builder().launch(init).forward(
+            sender.output_sender(),
+            move |msg| match msg {
+                SelectorRowOutput::Select(key) => KeyboardMsg::SetSelected(key.into()),
+            },
+        );
 
         let model = Dialog {
             // visible: false,
