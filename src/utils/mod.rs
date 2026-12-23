@@ -1,5 +1,4 @@
 pub mod branding;
-pub mod disko;
 pub mod flow;
 pub mod i18n;
 pub mod install;
@@ -10,9 +9,10 @@ pub mod report;
 
 use size::Size;
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, Default)]
 pub enum SizeType {
     TB,
+    #[default]
     GB,
     MB,
     KB,

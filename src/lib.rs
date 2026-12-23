@@ -64,7 +64,7 @@ pub fn get_storage_size(device: &str, logical_block_size: u64) -> Option<u64> {
     };
     let contents = std::fs::read_to_string(format!("/sys/class/block/{device}/size"))
         .unwrap_or_else(|e| {
-            eprintln!("Couldnʻt read the /sys/class/block/{device}/size file: {e}",);
+            eprintln!("Couldn't read the /sys/class/block/{device}/size file: {e}",);
             "".to_string()
         })
         .trim()
@@ -74,6 +74,23 @@ pub fn get_storage_size(device: &str, logical_block_size: u64) -> Option<u64> {
         .parse::<u64>()
         .ok()
         .map(|x| x * logical_block_size / 1_000_000)
+}
+
+// device format: sda, nvme0n1
+pub fn get_disk_brand_name(device: &str) -> Option<String> {
+    let contents = std::fs::read_to_string(format!("/sys/class/block/{device}/device/model"))
+        .map(|text| text.trim().to_string());
+    if let Err(why) = &contents {
+        eprintln!("Couldn't read the /sys/class/block/{device}/device/model file: {why}");
+    }
+
+    contents.ok()
+}
+
+pub fn is_disk_busy(device: &str) -> bool {
+    let contents = std::fs::read_to_string("/proc/mounts").unwrap_or_default();
+    let device = format!("/dev/{}", device);
+    contents.contains(&device)
 }
 
 pub fn get_storage_size_for_disko(size: Size) -> String {

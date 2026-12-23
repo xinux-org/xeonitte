@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use crate::ui::welcome::selector::{Selector, SelectorInit, SelectorRowOutput};
 use crate::utils::language::{Locale, LocaleUtf};
 use crate::{ui::window::AppMsg, utils::language::get_languages};
@@ -6,14 +8,12 @@ use gettextrs::gettext;
 use log::{info, trace};
 use relm4::*;
 
-#[tracker::track]
 pub struct WelcomeModel {
     showall: bool,
     default_language: String,
     selected: Option<String>,
     selectiongroup: gtk::CheckButton,
     expanders: Vec<adw::ExpanderRow>,
-    #[tracker::no_eq]
     languages_component: Controller<Selector>,
 }
 
@@ -63,26 +63,26 @@ impl SimpleComponent for WelcomeModel {
         let mut languages: Vec<Locale> = get_languages();
         languages.sort_by(|a, b| a.name.cmp(&b.name));
 
-        let (default_index, formatted_languages) =
+        let (default_key, formatted_languages) =
             WelcomeModel::format_languages(default_language.clone().into(), languages.clone());
 
         let languages_component = Selector::builder()
             .launch(SelectorInit {
-                default: default_index,
+                default: default_key,
                 list: formatted_languages.clone(),
                 search_placeholder: None,
                 show_search: false,
             })
             .forward(sender.input_sender(), move |msg| match msg {
-                SelectorRowOutput::Select(index) => {
-                    let selected = formatted_languages.get(index).and_then(|selected_title| {
-                        languages.iter().find_map(|locale| {
-                            locale
-                                .variants
-                                .iter()
-                                .find(|utf| utf.title == *selected_title)
-                        })
-                    });
+                SelectorRowOutput::Select(key) => {
+                    let selected = formatted_languages
+                        .iter()
+                        .find(|(k, _)| key == *k)
+                        .and_then(|(_, v)| {
+                            languages.iter().find_map(|locale| {
+                                locale.variants.iter().find(|utf| utf.title == *v)
+                            })
+                        });
                     WelcomeMsg::SetSelected(selected.map(|utf| utf.code.clone()))
                 }
             });
@@ -94,7 +94,6 @@ impl SimpleComponent for WelcomeModel {
             selectiongroup: gtk::CheckButton::new(),
             expanders: vec![],
             languages_component,
-            tracker: 0,
         };
 
         let widgets = view_output!();
@@ -103,7 +102,6 @@ impl SimpleComponent for WelcomeModel {
     }
 
     fn update(&mut self, msg: Self::Input, sender: ComponentSender<Self>) {
-        self.reset();
         match msg {
             WelcomeMsg::SetSelected(lang) => {
                 info!("Selected language: {:?}", lang);
@@ -137,7 +135,7 @@ impl WelcomeModel {
     pub fn format_languages(
         default_utf_code: Option<String>,
         languages: Vec<Locale>,
-    ) -> (Option<usize>, Vec<String>) {
+    ) -> (Option<String>, Vec<(String, String)>) {
         // List of 6 popular languages
         let default_langs_codes = ["uz_UZ.UTF-8", "en_US.UTF-8", "ru_RU.UTF-8"].map(String::from);
 
@@ -165,18 +163,24 @@ impl WelcomeModel {
                     .is_empty()
             })
             .collect();
-
+        // make default langs appear first, others last
         mutable_languages.append(&mut without_default_langs);
 
         let variants = mutable_languages
             .iter()
             .flat_map(|locale| locale.variants.clone());
 
-        let titles: Vec<String> = variants.clone().map(|utf| utf.title).collect();
+        // let titles: Vec<String> = variants.clone().map(|utf| utf.title).collect();
+        let titles_map: Vec<(String, String)> =
+            variants.clone().map(|utf| (utf.code, utf.title)).collect();
 
-        let default_index =
-            default_utf_code.and_then(|code| variants.clone().position(|utf| utf.code == code));
+        let default_index = default_utf_code.and_then(|code| {
+            variants
+                .clone()
+                .find(|utf| code == utf.code)
+                .map(|utf| utf.code)
+        });
 
-        (default_index, titles)
+        (default_index, titles_map)
     }
 }

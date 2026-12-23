@@ -1,31 +1,28 @@
-use crate::ui::templates::base::BaseSeparator;
+use crate::ui::welcome::selector::{Selector, SelectorInit, SelectorMsg, SelectorRowOutput};
 use crate::ui::window::AppMsg;
-use crate::utils::report::ErrorPhase;
 use adw::prelude::*;
 use gettextrs::gettext;
 use gnome_desktop::{self, WallClockExt};
-use log::{debug, trace};
+use log::trace;
 use relm4::gtk::glib::{self, TimeZone};
 use relm4::*;
 use std::{collections::HashMap, process::Command};
 
-#[tracker::track]
 #[derive(Debug)]
 pub struct TimeZoneModel {
     timezones: Vec<(String, Vec<(String, TimeZone)>)>,
     language: Option<String>,
     country: Option<String>,
-    showall: bool,
     selectiongroup: gtk::CheckButton,
     selected: Option<String>,
     expanders: Vec<adw::ExpanderRow>,
     time: String,
     timelist: HashMap<TimeZone, gtk::Label>,
+    timezones_component: Controller<Selector>,
 }
 
 #[derive(Debug)]
 pub enum TimeZoneMsg {
-    ToggleShowall,
     SetSelected(Option<String>),
     SetTime(String),
     CheckSelected,
@@ -49,53 +46,13 @@ impl SimpleComponent for TimeZoneModel {
                     set_orientation: gtk::Orientation::Vertical,
                     set_spacing: 20,
                     set_margin_all: 20,
+                    set_height_request: 443,
                     gtk::Label {
                         #[watch]
                         set_label: &gettext("Timezone"),
                         add_css_class: "title-1"
                     },
-                    #[name(tzstack)]
-                    if model.showall {
-                        #[local_ref]
-                        tzbox -> gtk::ListBox {
-                            add_css_class: "boxed-list",
-                            set_selection_mode: gtk::SelectionMode::None,
-                        }
-                    } else {
-                        #[local_ref]
-                        shorttzbox -> gtk::ListBox {
-                            add_css_class: "boxed-list",
-                            set_selection_mode: gtk::SelectionMode::None,
-                            connect_row_activated[sender] => move |_, row| {
-                                row
-                                    .child()
-                                    .and_then(|w| w.downcast::<gtk::Box>().ok())
-                                    .and_then(|b| b.last_child())
-                                    .and_then(|w| w.downcast::<gtk::CheckButton>().ok())
-                                    .map_or_else(
-                                        || {
-                                            sender.output(AppMsg::error(
-                                                ErrorPhase::Setup,
-                                                "Timezone check button widget not found",
-                                            ));
-                                        },
-                                        |checkbutton| {
-                                            checkbutton.set_active(true);
-                                        });
-                            },
-                        }
-                    },
-                    gtk::Button {
-                        add_css_class: "pill",
-                        set_halign: gtk::Align::Center,
-                        #[watch]
-                        set_label: &if model.showall { gettext("Show less") } else { gettext("Show all") },
-                        connect_clicked[sender] => move |_| {
-                            sender.input(TimeZoneMsg::ToggleShowall);
-                            sender.input(TimeZoneMsg::SetSelected(None));
-                        }
-                    }
-
+                    model.timezones_component.widget(),
                 }
             }
         }
@@ -117,29 +74,11 @@ impl SimpleComponent for TimeZoneModel {
             locvec.push(loc);
         }
 
-        let mut timezones: HashMap<String, Vec<(String, TimeZone)>> = HashMap::new();
-
         let countries = libgweather::Location::world().unwrap();
 
         let y = countries.timezones();
 
-        let shorttzvec_entries = &[
-            "Asia/Tashkent",
-            "America/New_York",
-            "Asia/Tokyo",
-            "Europe/Moscow",
-        ];
-
-        let mut shorttzvec = vec![];
-        let mut selected = gnome_desktop::WallClock::new()
-            .timezone()
-            .map(|x| x.identifier().to_string());
-
-        if ["UTC", "CET", "Etc/GMT+12"].contains(&selected.as_ref().unwrap().as_str()) {
-            selected = Some("America/New_York".to_string());
-        }
-        debug!("Selected timezone: {:?}", selected);
-
+        let mut timezones: HashMap<String, Vec<(String, TimeZone)>> = HashMap::new();
         for tz in y.get(2..).unwrap() {
             if let (Some(country), Some(region)) = (
                 tz.identifier().split('/').next(),
@@ -152,34 +91,69 @@ impl SimpleComponent for TimeZoneModel {
                     .get_mut(country)
                     .unwrap()
                     .push((region.to_string(), tz.clone()));
-                if shorttzvec_entries.contains(&tz.identifier().as_str()) {
-                    shorttzvec.push((format!("{}/{}", country, region), tz.clone()));
-                } else if selected.as_ref() == Some(&tz.identifier().to_string()) {
-                    shorttzvec.insert(0, (format!("{}/{}", country, region), tz.clone()));
-                }
             }
         }
 
-        shorttzvec.sort_by(|a, b| a.0.cmp(&b.0));
+        // vector of timezones and its UTC codes: (+5, ("Asia/Tashkent", "Asia/Tashkent"))
+        // the logic "Asia/Tashkent" might be used twice here, but it is rare case.
+        // because most of the times key&value won't be same, and here is exception
+        let mut timezones_with_utc: Vec<(i32, (String, String))> = vec![];
 
-        timezones.iter_mut().for_each(|(_, vec)| {
-            vec.sort();
+        let tzvec = timezones.into_iter().collect::<Vec<_>>();
+        for (_country, zones) in tzvec.clone() {
+            for (_zone, tz) in zones {
+                // offset is provided in seconds, so we need to convert it to hours
+                let offset = tz.offset(0);
+                let utc = ((offset % 3600) + offset) / 3600;
+                let utc_str = if utc > 0 {
+                    format!("+{utc}")
+                } else {
+                    utc.to_string()
+                };
+                timezones_with_utc.push((
+                    utc,
+                    (
+                        tz.identifier().to_string(),
+                        format!("(GMT {utc_str}) {}", tz.identifier()),
+                    ),
+                ));
+            }
+        }
+
+        // sort timezones based on utc codes, e.g: GMT -1, GMT 0, GMT +1
+        timezones_with_utc.sort_by(|(a, _), (b, _)| a.cmp(b));
+
+        let timezones_vec: Vec<(String, String)> =
+            timezones_with_utc.into_iter().map(|(_, tz)| tz).collect();
+
+        let timezones_component = Selector::builder()
+            .launch(SelectorInit {
+                default: None,
+                list: timezones_vec,
+                search_placeholder: None,
+                show_search: false,
+            })
+            .forward(sender.input_sender(), move |msg| match msg {
+                SelectorRowOutput::Select(key) => TimeZoneMsg::SetSelected(key.into()),
+            });
+
+        let selected = gnome_desktop::WallClock::new().timezone().map(|tz| {
+            let identifier = tz.identifier().to_string();
+            timezones_component.emit(SelectorMsg::Select(identifier.clone()));
+            identifier
         });
+        dbg!(&selected);
 
-        let mut tzvec = timezones.into_iter().collect::<Vec<_>>();
-        tzvec.sort_by(|a, b| a.0.cmp(&b.0));
-
-        let mut model = TimeZoneModel {
+        let model = TimeZoneModel {
             language: Some("en".to_string()),
             country: Some("us".to_string()),
             timezones: tzvec,
-            showall: false,
             selected,
             selectiongroup: gtk::CheckButton::new(),
             expanders: vec![],
             time: String::default(),
             timelist: HashMap::new(),
-            tracker: 0,
+            timezones_component,
         };
 
         let asyncsender = sender.clone();
@@ -199,158 +173,12 @@ impl SimpleComponent for TimeZoneModel {
                 .drop_on_shutdown()
         });
 
-        let tzbox = gtk::ListBox::new();
-        let shorttzbox = gtk::ListBox::new();
-
         let widgets = view_output!();
-
-        for (country, zones) in &model.timezones {
-            view! {
-                expander = adw::ExpanderRow {
-                    set_title: country,
-                }
-            }
-            for (zone, tz) in zones {
-                let timestr = if let Ok(time) = glib::DateTime::now(tz) {
-                    time.format("%H:%M")
-                        .unwrap_or_else(|_| glib::GString::from("??"))
-                        .to_string()
-                } else {
-                    "??".to_string()
-                };
-                view! {
-                    row = adw::PreferencesRow {
-                        set_title: &zone.replace('_', " "),
-                        // set_subtitle: &layout,
-                        set_activatable: true,
-                        // set_subtitle: &locale
-                        #[wrap(Some)]
-                        set_child = &gtk::Box {
-                            set_orientation: gtk::Orientation::Horizontal,
-                            set_spacing: 6,
-                            set_margin_start: 15,
-                            set_margin_end: 7,
-                            set_margin_top: 15,
-                            set_margin_bottom: 15,
-                            gtk::Box {
-                                gtk::Label {
-                                    set_label: &zone.replace('_', " "),
-                                },
-                                #[template]
-                                BaseSeparator,
-                                #[name(timelabel)]
-                                gtk::Label {
-                                    set_label: &timestr,
-                                },
-                            },
-                            gtk::CheckButton {
-                                set_halign: gtk::Align::End,
-                                set_group: Some(&model.selectiongroup),
-                                connect_toggled[sender, country, zone] => move |x| {
-                                    if x.is_active() {
-                                        sender.input(TimeZoneMsg::SetSelected(Some(format!("{}/{}", country, zone))))
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-                expander
-                    .first_child()
-                    .and_then(|w| w.last_child())
-                    .and_then(|w| w.first_child())
-                    .and_then(|w| w.downcast::<gtk::ListBox>().ok())
-                    .map_or_else(
-                        || {
-                            sender.output(AppMsg::error(
-                                ErrorPhase::Setup,
-                                "Timezone list box widget not found",
-                            ));
-                        },
-                        |lb| {
-                            let sender = sender.clone();
-                            lb.connect_row_activated(move |_, x| {
-                                x.child()
-                                    .and_then(|w| w.downcast::<gtk::Box>().ok())
-                                    .and_then(|b| b.last_child())
-                                    .and_then(|w| w.downcast::<gtk::CheckButton>().ok())
-                                    .map_or_else(
-                                        || {
-                                            sender.output(AppMsg::error(
-                                                ErrorPhase::Setup,
-                                                "Timezone check button widget not found",
-                                            ));
-                                        },
-                                        |checkbutton| {
-                                            checkbutton.set_active(true);
-                                        },
-                                    );
-                            });
-                        },
-                    );
-                expander.add_row(&row);
-                model.timelist.insert(tz.clone(), timelabel);
-            }
-            tzbox.append(&expander);
-            model.expanders.push(expander);
-        }
-
-        for (zone, tz) in shorttzvec.iter().take(8) {
-            let timestr = if let Ok(time) = glib::DateTime::now(tz) {
-                time.format("%H:%M")
-                    .unwrap_or_else(|_| glib::GString::from("??"))
-                    .to_string()
-            } else {
-                "??".to_string()
-            };
-            view! {
-                row = adw::PreferencesRow {
-                    set_title: zone,
-                    set_activatable: true,
-                    #[wrap(Some)]
-                    set_child = &gtk::Box {
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 6,
-                        set_margin_start: 15,
-                        set_margin_end: 7,
-                        set_margin_top: 15,
-                        set_margin_bottom: 15,
-                        gtk::Box {
-                            gtk::Label {
-                                set_label: zone,
-                            },
-                            #[template]
-                            BaseSeparator,
-                            #[name(timelabel)]
-                            gtk::Label {
-                                set_label: &timestr,
-                            },
-                        },
-                        #[name(rowbtn)]
-                        gtk::CheckButton {
-                            set_halign: gtk::Align::End,
-                            set_group: Some(&model.selectiongroup),
-                            connect_toggled[sender, zone = zone.to_string()] => move |x| {
-                                if x.is_active() {
-                                    sender.input(TimeZoneMsg::SetSelected(Some(zone.to_string())))
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            shorttzbox.append(&row);
-            rowbtn.set_active(Some(&zone.to_string()) == model.selected.as_ref());
-            model.timelist.insert(tz.clone(), timelabel);
-        }
-
-        widgets.tzstack.set_vhomogeneous(false);
 
         ComponentParts { model, widgets }
     }
 
     fn update(&mut self, msg: Self::Input, sender: ComponentSender<Self>) {
-        self.reset();
         match msg {
             TimeZoneMsg::SetSelected(layout) => {
                 if layout.is_some() {
@@ -372,17 +200,9 @@ impl SimpleComponent for TimeZoneModel {
                 trace!("TimeZoneMsg::CheckSelected {}", self.selected.is_some());
                 let _ = sender.output(AppMsg::SetCanGoForward(self.selected.is_some()));
             }
-            TimeZoneMsg::ToggleShowall => {
-                if !self.showall {
-                    for expander in &self.expanders {
-                        expander.set_expanded(false);
-                    }
-                }
-                self.showall = !self.showall;
-            }
             TimeZoneMsg::SetTime(time) => {
                 if time != self.time {
-                    self.set_time(time);
+                    self.time = time;
                     self.timelist.clone().iter_mut().for_each(|(tz, label)| {
                         let timestr = if let Ok(time) = glib::DateTime::now(tz) {
                             time.format("%H:%M")

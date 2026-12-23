@@ -42,7 +42,7 @@ impl NixModule {
             .entries
             .iter()
             .map(|(path, val)| {
-                let rendered = render_at(val, 1);
+                let rendered = render_at(val, 0);
                 format!("  {path} = {};\n", indent_tail(&rendered, 1))
             })
             .collect();

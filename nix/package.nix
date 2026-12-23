@@ -6,7 +6,6 @@
   gdk-pixbuf,
   gettext,
   glib,
-  lib,
   gnome-desktop,
   adwaita-icon-theme,
   gtk4,
@@ -17,31 +16,28 @@
   openssl,
   parted,
   pkg-config,
-  polkit,
   rustc,
   rustPlatform,
   vte-gtk4,
   wrapGAppsHook4,
-  util-linux,
-  dosfstools,
-  e2fsprogs,
   systemd,
   dbus,
   zlib,
   disko,
   cryptsetup,
   aws-lc,
+  polkit,
   ...
 }:
 stdenv.mkDerivation {
   pname = "xeonitte";
   version = "0.1.0";
 
-  src = [ ../.. ];
+  src = [ ../. ];
 
   cargoDeps = rustPlatform.fetchCargoVendor {
-    src = ../..;
-    hash = "sha256-T7OcrvGfhq3sDXjHFLGqOSzigEOWYBk2RZhKzJmKLLw=";
+    src = ../.;
+    hash = "sha256-yjdD/LlSVyOPda8RW357uZSiPXagI8hvzT+f3g6KB7M=";
   };
 
   nativeBuildInputs = [
@@ -52,12 +48,12 @@ stdenv.mkDerivation {
     pkg-config
     gettext
     desktop-file-utils
-    polkit
     rustc
     rustPlatform.cargoSetupHook
     wrapGAppsHook4
     cryptsetup
     disko
+    polkit
   ];
 
   buildInputs = [
@@ -79,17 +75,4 @@ stdenv.mkDerivation {
     zlib
     aws-lc
   ];
-
-  postFixup = ''
-    wrapProgram $out/libexec/xeonitte-helper \
-      --prefix PATH : ${
-        lib.makeBinPath [
-          cryptsetup
-          dosfstools
-          e2fsprogs
-          parted
-          util-linux
-        ]
-      }
-  '';
 }

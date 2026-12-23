@@ -20,7 +20,6 @@ struct Layout {
     variant: String,
 }
 
-#[tracker::track]
 #[derive(Debug)]
 pub struct KeyboardModel {
     #[allow(clippy::type_complexity)]
@@ -34,7 +33,6 @@ pub struct KeyboardModel {
     shortkbdbox: gtk::ListBox,
     xkb: XkbInfo,
     keyboard_settings: gtk::gio::Settings,
-    #[tracker::no_eq]
     dialog: Controller<Dialog>,
 }
 
@@ -234,7 +232,6 @@ impl Component for KeyboardModel {
             shortkbdbox: gtk::ListBox::new(),
             keyboard_settings,
             dialog,
-            tracker: 0,
         };
 
         let kbdbox = gtk::ListBox::new();
@@ -380,7 +377,6 @@ impl Component for KeyboardModel {
         sender: ComponentSender<Self>,
         root: &Self::Root,
     ) {
-        self.reset();
         match message {
             KeyboardMsg::SetSelected(layout) => {
                 self.selectiongroup.set_active(layout.is_none());

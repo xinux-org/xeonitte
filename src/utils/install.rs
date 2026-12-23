@@ -1,17 +1,17 @@
 use super::parse::ConfigType;
 use super::report::ErrorPhase;
+use crate::modules::nix::NixModule;
 use crate::utils::flow::Choice;
 use crate::utils::make_config::{MakeConfig, makeconfig};
 use crate::{
-    config::{LIBEXECDIR, SYSCONFDIR, TMPDIR},
+    config::{SYSCONFDIR, TMPDIR},
     ui::{
         install::install_model::{INSTALL_BROKER, InstallMsg},
-        partitions::partition_model::PartitionSchema,
+        partitions::partition_page::PartitionSchema,
         window::{AppMsg, UserConfig},
     },
-    utils::disko::{Devices, LUKS_PASSWORD_FILE},
 };
-use anyhow::{Context, Result, anyhow};
+use anyhow::{Context, Result};
 use log::{error, info};
 use relm4::*;
 use std::{
@@ -34,12 +34,14 @@ pub enum InstallAsyncMsg {
         Option<String>,
         Option<String>,
         Option<String>,
-        Box<Option<PartitionSchema>>,
+        Box<PartitionSchema>,
         Box<Option<UserConfig>>,
-        HashMap<String, HashMap<String, Choice>>, // Listconfig
+        // Listconfig
+        HashMap<String, HashMap<String, Choice>>,
         ConfigType,
         bool,
-        Devices,
+        // disko file
+        NixModule,
     ),
     FinishInstall(
         Option<String>, //timezone,
@@ -70,7 +72,7 @@ impl Worker for InstallAsyncModel {
                 language,
                 timezone,
                 keyboard,
-                partitions,
+                disk_schema,
                 user,
                 listconfig,
                 configtype,
@@ -201,18 +203,17 @@ impl Worker for InstallAsyncModel {
                     "Step 3: Make configuration".to_string(),
                 ));
                 let mut mbrdisk = None;
-                if let Some(partitions) = partitions.as_ref() {
-                    match partitions {
-                        PartitionSchema::FullDisk(disk) => {
-                            mbrdisk = Some(disk.device.clone());
-                        }
-                        PartitionSchema::Custom(options) => {
-                            for part in options.partitions.values() {
-                                if part.mountpoint == Some("/".to_string()) {
-                                    mbrdisk = Some(part.device.to_string());
-                                }
-                            }
-                        }
+
+                match *disk_schema {
+                    PartitionSchema::FullDisk(disk) => {
+                        mbrdisk = Some(disk.disk_id.clone());
+                    }
+                    PartitionSchema::Custom(_disks) => {
+                        // for part in options.partitions.values() {
+                        //     if part.mountpoint == Some("/".to_string()) {
+                        //         mbrdisk = Some(part.device.to_string());
+                        //     }
+                        // }
                     }
                 }
 
@@ -225,7 +226,7 @@ impl Worker for InstallAsyncModel {
                     list: listconfig,
                     bootdisk: mbrdisk,
                     imperative_timezone,
-                    disko: disko_config.to_nix_module(),
+                    disko: disko_config.render(),
                 }) {
                     sender.output(AppMsg::error(
                         ErrorPhase::Configuration,
@@ -260,65 +261,16 @@ impl Worker for InstallAsyncModel {
                         TMPDIR, arch, hostname
                     );
 
-                    let luks_passphrase =
-                        partitions
-                            .as_ref()
-                            .as_ref()
-                            .and_then(|schema| match schema {
-                                PartitionSchema::FullDisk(opts) => opts.passphrase.clone(),
-                                PartitionSchema::Custom(opts) => opts.passphrase.clone(),
-                            });
-                    if let Some(passphrase) = &luks_passphrase {
-                        info!("Step 4.1: Write LUKS key file");
-                        fn write_luks_key(passphrase: &str) -> Result<()> {
-                            let mut child = Command::new("pkexec")
-                                .arg(format!("{}/xeonitte-helper", LIBEXECDIR))
-                                .arg("write-luks-key")
-                                .arg("--path")
-                                .arg(LUKS_PASSWORD_FILE)
-                                .stdin(Stdio::piped())
-                                .spawn()?;
-                            child
-                                .stdin
-                                .as_mut()
-                                .context("Failed to open helper stdin")?
-                                .write_all(passphrase.as_bytes())?;
-                            if !child.wait()?.success() {
-                                return Err(anyhow!("xeonitte-helper write-luks-key failed"));
-                            }
-                            Ok(())
-                        }
-                        if let Err(e) = write_luks_key(passphrase) {
-                            sender.output(AppMsg::error(
-                                ErrorPhase::Installation,
-                                format!("Failed to write LUKS key file: {e}"),
-                            ));
-                            return;
-                        }
-                    }
-
                     // TODO: make better way to write this shell command
-                    let cmd = if luks_passphrase.is_some() {
-                        format!(
-                            "swapoff -a || true; \
-                            disko --mode destroy,format,mount {disko_path} --yes-wipe-all-disks; \
-                            disko_rc=$?; shred -u -z -n 0 {key}; \
-                            [ \"$disko_rc\" -eq 0 ] && nix flake lock {flake_url} && \
-                            mkdir -p /mnt/etc/nixos && \
-                            cp -rT {flake_url} /mnt/etc/nixos && \
-                            nixos-install --no-root-passwd --no-channel-copy --root /mnt --option build-dir /nix/var/nix/builds/xeonitte --flake {flake_attr}",
-                            key = LUKS_PASSWORD_FILE,
-                        )
-                    } else {
-                        format!(
-                            "swapoff -a || true; \
+                    let cmd = format!(
+                        "swapoff -a || true; \
                             disko --mode destroy,format,mount {disko_path} --yes-wipe-all-disks --debug && \
                             nix flake lock {flake_url} && \
                             mkdir -p /mnt/etc/nixos && \
                             cp -rT {flake_url} /mnt/etc/nixos && \
                             nixos-install --no-root-passwd --no-channel-copy --root /mnt --option build-dir /nix/var/nix/builds/xeonitte --flake {flake_attr}",
-                        )
-                    };
+                    );
+
                     INSTALL_BROKER.send(InstallMsg::Install(vec![
                         "/usr/bin/env".to_string(),
                         "pkexec".to_string(),
