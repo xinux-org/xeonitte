@@ -2,9 +2,11 @@ use crate::ui::partitions::partition_page::PartitionMsg;
 use gettextrs::gettext;
 use relm4::{adw::prelude::*, *};
 
+pub static IS_ENCRYTION_ENABLED: SharedState<bool> = SharedState::new();
+
 pub struct LuksPasswordComponent {
     pub encryption_enabled: bool,
-    pub advanced: bool,
+    // pub advanced: bool,
     pub passphrase: String,
     pub passphrase_confirm: String,
 }
@@ -28,8 +30,8 @@ impl SimpleComponent for LuksPasswordComponent {
             #[watch]
             set_title: &gettext("Encryption"),
             adw::SwitchRow {
-                #[watch]
-                set_visible: !model.advanced,
+                // #[watch]
+                // set_visible: !model.advanced,
                 #[watch]
                 set_title: &gettext("Enable Disk Encryption"),
                 #[watch]
@@ -44,7 +46,7 @@ impl SimpleComponent for LuksPasswordComponent {
                 #[watch]
                 set_title: &gettext("Encryption Password"),
                 #[watch]
-                set_visible: model.encryption_enabled || model.advanced,
+                set_visible: model.encryption_enabled,
                 connect_changed[sender] => move |entry| {
                     sender.input(LuksPasswordMsg::SetPassphrase(entry.text().to_string()));
                 }
@@ -53,21 +55,21 @@ impl SimpleComponent for LuksPasswordComponent {
                 #[watch]
                 set_title: &gettext("Confirm Password"),
                 #[watch]
-                set_visible: model.encryption_enabled || model.advanced,
+                set_visible: model.encryption_enabled,
                 connect_changed[sender] => move |entry| {
                     sender.input(LuksPasswordMsg::SetPassphraseConfirm(entry.text().to_string()));
                 }
             },
             gtk::Label {
                 #[watch]
-                set_visible: (model.encryption_enabled || model.advanced) && !model.passphrase.is_empty() && model.passphrase != model.passphrase_confirm,
+                set_visible: (model.encryption_enabled) && !model.passphrase.is_empty() && model.passphrase != model.passphrase_confirm,
                 #[watch]
                 set_label: &gettext("Passwords do not match"),
                 add_css_class: "error",
             },
             gtk::Label {
                 #[watch]
-                set_visible: (model.encryption_enabled || model.advanced) && model.passphrase.is_empty(),
+                set_visible: (model.encryption_enabled) && model.passphrase.is_empty(),
                 #[watch]
                 set_label: &gettext("Password is required"),
                 add_css_class: "warning",
@@ -80,9 +82,11 @@ impl SimpleComponent for LuksPasswordComponent {
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
+        *IS_ENCRYTION_ENABLED.write() = false;
+
         let model = LuksPasswordComponent {
             encryption_enabled: false,
-            advanced: false,
+            // advanced: false,
             passphrase: String::new(),
             passphrase_confirm: String::new(),
         };
@@ -94,6 +98,7 @@ impl SimpleComponent for LuksPasswordComponent {
         match message {
             LuksPasswordMsg::SetEncryption(switch) => {
                 self.encryption_enabled = switch;
+                *IS_ENCRYTION_ENABLED.write() = switch;
                 let _ = sender.output(PartitionMsg::SetEncryption);
             }
             LuksPasswordMsg::SetPassphrase(entry) => {
@@ -105,8 +110,8 @@ impl SimpleComponent for LuksPasswordComponent {
                 let _ = sender.output(PartitionMsg::SetPassphraseConfirm);
             }
             LuksPasswordMsg::SetAdvanced(advanced) => {
-                self.advanced = advanced;
-                self.encryption_enabled = false;
+                // self.advanced = advanced;
+                // self.encryption_enabled = false;
             }
         }
     }

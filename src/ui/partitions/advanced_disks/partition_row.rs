@@ -1,4 +1,7 @@
-use crate::{modules::disk::PartitionDef, ui::partitions::advanced_disks::utils::to_disko_str_ui};
+use crate::{
+    modules::disk::PartitionDef,
+    ui::partitions::{advanced_disks::utils::to_disko_str_ui, luks_password::IS_ENCRYTION_ENABLED},
+};
 use gettextrs::gettext;
 use relm4::{
     actions::{RelmAction, RelmActionGroup},
@@ -13,6 +16,9 @@ pub struct Partition {
     pub is_boot: bool,
     pub is_full: bool,
     pub partition_disko: PartitionDef,
+    // toggle on/off encrytion in UI
+    pub is_ecryption_enabled: bool,
+    pub is_ecrypted: bool,
 }
 
 #[derive(Debug)]
@@ -20,6 +26,7 @@ pub enum PartitionRowMsg {
     SetSwap(bool),
     SetBoot(bool),
     Delete,
+    EncryptionStatus(bool),
 }
 
 #[derive(Debug)]
@@ -51,6 +58,30 @@ impl FactoryComponent for Partition {
             #[watch]
             set_subtitle: &self.partition_disko.label.clone().unwrap(),
             set_subtitle_selectable: true,
+            add_suffix = &gtk::Button {
+                set_tooltip_text: Some(&gettext("Encryption password not set yet")),
+                set_icon_name: "feather-unlock-symbolic",
+                add_css_class: "flat",
+                // connect_clicked => AppMsg::SelectMode(SelectModeMsg::OpenFile),
+                #[watch]
+                set_visible: !self.is_ecrypted && self.is_ecryption_enabled,
+            },
+            add_suffix = &gtk::Button {
+                set_tooltip_text: Some(&gettext("Enrytion enabled")),
+                set_icon_name: "system-lock-screen-symbolic",
+                add_css_class: "flat",
+                // connect_clicked => AppMsg::SelectMode(SelectModeMsg::OpenFile),
+                #[watch]
+                set_visible: self.is_ecrypted && self.is_ecryption_enabled,
+            },
+            add_suffix = &gtk::Button {
+                set_tooltip_text: Some(&gettext("Disabled encrytion")),
+                set_icon_name: "feather-unlock-symbolic",
+                add_css_class: "flat",
+                set_sensitive: false,
+                #[watch]
+                set_visible: !self.is_ecryption_enabled,
+            },
             #[name = "block_menu_id"]
             add_suffix = &gtk::MenuButton {
                 set_icon_name: "view-more-symbolic",
@@ -60,12 +91,18 @@ impl FactoryComponent for Partition {
             },
         },
     }
-    fn init_model(parent: Self::Init, _index: &DynamicIndex, _sender: FactorySender<Self>) -> Self {
+    fn init_model(parent: Self::Init, _index: &DynamicIndex, sender: FactorySender<Self>) -> Self {
+        IS_ENCRYTION_ENABLED.subscribe(sender.input_sender(), |status| {
+            PartitionRowMsg::EncryptionStatus(*status)
+        });
+
         Partition {
             is_swap: false,
             is_boot: false,
             is_full: false,
             partition_disko: parent.partition_disko,
+            is_ecrypted: false,
+            is_ecryption_enabled: parent.is_ecryption_enabled,
         }
     }
     fn init_widgets(
@@ -109,6 +146,7 @@ impl FactoryComponent for Partition {
                     self.partition_disko.label.clone().unwrap(),
                 ));
             }
+            PartitionRowMsg::EncryptionStatus(s) => self.is_ecryption_enabled = s,
         }
     }
 }

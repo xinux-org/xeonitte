@@ -1,5 +1,5 @@
 use gettextrs::gettext;
-use log::trace;
+use log::{debug, trace};
 use relm4::{MessageBroker, SharedState, adw::prelude::*, prelude::*};
 use std::convert::identity;
 
@@ -77,10 +77,7 @@ impl SimpleComponent for PartitionModel {
 
                     // Encryption settings group
                     #[local_ref]
-                    luksbox -> adw::PreferencesGroup {
-                        #[watch]
-                        set_visible: model.encryption_enabled,
-                    },
+                    luksbox -> adw::PreferencesGroup {},
 
                     #[local_ref]
                     hibernationbox -> adw::PreferencesGroup {
@@ -198,7 +195,7 @@ impl SimpleComponent for PartitionModel {
                             && !self.luks_password.model().passphrase.is_empty())
                         .then_some(self.luks_password.model().passphrase.clone());
                     }
-                    PartitionSchema::Custom(_) => {}
+                    PartitionSchema::Custom(_disks) => {}
                 }
                 sender.input(PartitionMsg::CheckSelected);
             }
@@ -210,7 +207,7 @@ impl SimpleComponent for PartitionModel {
                             && !self.luks_password.model().passphrase.is_empty())
                         .then_some(self.luks_password.model().passphrase.clone());
                     }
-                    PartitionSchema::Custom(_) => {}
+                    PartitionSchema::Custom(_d) => {}
                 }
                 sender.input(PartitionMsg::CheckSelected);
             }
@@ -292,6 +289,7 @@ impl PartitionModel {
             match msg {
                 DiskPartitionMsg::Add(disk_layout) => {
                     disks_new.retain(|d| d.device.ne(&disk_layout.device));
+                    debug!("luksed disk_layout:::::::::::::::: {:?}", disk_layout);
                     disks_new.push(disk_layout);
                 }
                 DiskPartitionMsg::Delete(disk_layout) => {

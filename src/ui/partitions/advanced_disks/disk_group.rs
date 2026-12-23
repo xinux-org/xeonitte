@@ -6,6 +6,7 @@ use crate::ui::partitions::advanced_disks::add_partition_dialog::{
     AddPartitionDialogInit, AddPartitionDialogOutput,
 };
 use crate::ui::partitions::advanced_disks::utils::{LinuxFsUI, to_disko_str_ui};
+use crate::ui::partitions::luks_password::IS_ENCRYTION_ENABLED;
 use crate::ui::partitions::partition_page::{MOUNTPOINT_LIST, PARTITION_BROKER, PartitionMsg};
 use crate::{
     modules::disk::{DiskLayout, MiB, PartitionDef},
@@ -182,6 +183,8 @@ impl FactoryComponent for AdvancedDiskGroup {
                     is_boot: false,
                     is_full: false,
                     partition_disko: partition_def.clone(),
+                    is_ecryption_enabled: *IS_ENCRYTION_ENABLED.read(),
+                    is_ecrypted: false,
                 });
                 // TODO: display into UI about failed attempt
                 self.disk_layout = self.disk_layout.add_partition(partition_def).unwrap();
