@@ -44,6 +44,8 @@
         let
           craneLib = crane.mkLib pkgs;
 
+          getLibFolder = pkg: "${pkg}/lib";
+
           baseArgs = {
             strictDeps = true;
             src = lib.cleanSourceWith {
@@ -90,12 +92,18 @@
           commonArgs = baseArgs // {
             nativeBuildInputs = with pkgs; [
               pkg-config
+
               rustPlatform.bindgenHook
             ];
 
             buildInputs = with pkgs; [
+              pkg-config
+
               gtk4
               glib
+              glibc
+              libc
+              glibmm_2_4
               clang
               cairo
               pango
@@ -111,6 +119,16 @@
 
             inherit cargoVendorDir;
           };
+          NIX_LDFLAGS = "-L${(getLibFolder pkgs.libiconv)} -L${(getLibFolder pkgs.pkg-config)} -L${(getLibFolder pkgs.dbus.dev)}";
+          LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath (
+            with pkgs;
+            [
+              gcc
+              libiconv
+              llvmPackages.llvm
+              dbus.dev
+            ]
+          );
 
           cargoArtifacts = craneLib.buildDepsOnly commonArgs;
         in

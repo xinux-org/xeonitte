@@ -1,4 +1,5 @@
-[package]
+[workspace.package]
+
 name = "xeonitte"
 version = "0.1.0"
 edition = "2024"
@@ -8,7 +9,7 @@ authors = [
   "Victor Fuentes <vlinkz@snowflakeos.org>",
 ]
 
-[dependencies]
+[workspace.dependencies]
 # GNOME
 relm4 = { version = "0.11.0", features = ["libadwaita", "macros", "gnome_50" ] }
 relm4-components = { package = "relm4-components", version = "0.11.0" }
@@ -39,12 +40,13 @@ lsblk = "0.6.1"
 
 disko = { path = "./disko" }
 
-[build-dependencies]
+[workspace.build-dependencies]
 relm4-icons-build = "0.11.0"
 
 [workspace]
-members = [".", "xeonitte-helper", "test-config", "disko"]
-default-members = [".", "xeonitte-helper"]
+resolver = "2"
+members = ["xeonitte-helper", "test-config", "disko"]
+default-members = ["xeonitte-helper"]
 
-[lints.rust]
-unused_must_use = "allow"
+# [lints.rust]
+# unused_must_use = "allow"
