@@ -176,6 +176,8 @@
               ];
 
               packages = with pkgs; [
+                config.treefmt.build.wrapper
+
                 nixd
                 just
                 clippy
@@ -196,6 +198,9 @@
 
               RUST_SRC_PATH = "${pkgs.rustPlatform.rustLibSrc}";
               PKG_CONFIG_PATH = "${pkgs.polkit.dev}/lib/pkgconfig";
+              RUSTC_WRAPPER = "";
+              RUSTFLAGS = "";
+              "CARGO_TARGET_${pkgs.stdenv.hostPlatform.rust.cargoEnvVarTarget}_LINKER" = "cc";
             };
           };
 
