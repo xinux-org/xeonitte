@@ -6,9 +6,9 @@ pub static IS_ENCRYTION_ENABLED: SharedState<bool> = SharedState::new();
 
 pub struct LuksPasswordComponent {
     pub encryption_enabled: bool,
-    // pub advanced: bool,
     pub passphrase: String,
     pub passphrase_confirm: String,
+    pub is_password_valid: bool,
 }
 
 #[derive(Debug)]
@@ -16,7 +16,7 @@ pub enum LuksPasswordMsg {
     SetEncryption(bool),
     SetPassphrase(String),
     SetPassphraseConfirm(String),
-    SetAdvanced(bool),
+    CheckPassphrase,
 }
 
 #[relm4::component(pub)]
@@ -89,6 +89,7 @@ impl SimpleComponent for LuksPasswordComponent {
             // advanced: false,
             passphrase: String::new(),
             passphrase_confirm: String::new(),
+            is_password_valid: false,
         };
         let widgets = view_output!();
 
@@ -99,19 +100,25 @@ impl SimpleComponent for LuksPasswordComponent {
             LuksPasswordMsg::SetEncryption(switch) => {
                 self.encryption_enabled = switch;
                 *IS_ENCRYTION_ENABLED.write() = switch;
-                let _ = sender.output(PartitionMsg::SetEncryption);
             }
             LuksPasswordMsg::SetPassphrase(entry) => {
                 self.passphrase = entry;
-                let _ = sender.output(PartitionMsg::SetPassphrase);
+                sender.input(LuksPasswordMsg::CheckPassphrase);
             }
             LuksPasswordMsg::SetPassphraseConfirm(entry) => {
                 self.passphrase_confirm = entry;
-                let _ = sender.output(PartitionMsg::SetPassphraseConfirm);
+                sender.input(LuksPasswordMsg::CheckPassphrase);
             }
-            LuksPasswordMsg::SetAdvanced(advanced) => {
-                // self.advanced = advanced;
-                // self.encryption_enabled = false;
+            LuksPasswordMsg::CheckPassphrase => {
+                // Check password validity if encryption is enabled
+                let password_valid = !self.encryption_enabled
+                    || (!self.passphrase.is_empty() && self.passphrase == self.passphrase_confirm);
+
+                self.is_password_valid = password_valid;
+
+                if self.is_password_valid {
+                    sender.output(PartitionMsg::SetEncryption);
+                }
             }
         }
     }

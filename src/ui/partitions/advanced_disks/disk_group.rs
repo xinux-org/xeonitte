@@ -43,6 +43,7 @@ pub enum AdvancedDiskGroupMsg {
     MountpointDeSelect(String),
     DeletePartition(String),
     AddPartition(PartitionDef),
+    LuksPartition(String, PartitionDef),
 }
 
 #[relm4::factory(pub)]
@@ -118,6 +119,7 @@ impl FactoryComponent for AdvancedDiskGroup {
             .launch(adw::ExpanderRow::default())
             .forward(sender.input_sender(), |output| match output {
                 PartitionOut::Delete(label) => AdvancedDiskGroupMsg::DeletePartition(label),
+                PartitionOut::LuksPartition(l, p) => AdvancedDiskGroupMsg::LuksPartition(l, p),
             });
 
         Self {
@@ -228,6 +230,18 @@ impl FactoryComponent for AdvancedDiskGroup {
                 PARTITION_BROKER.send(PartitionMsg::AdvancedDisk(DiskPartitionMsg::Delete(
                     self.disk_layout.clone(),
                 )));
+            }
+            AdvancedDiskGroupMsg::LuksPartition(old_label, new_def) => {
+                // let partition = self.partitions.guard().index_mut(index);
+                //                 let mut partitions: Vec<PartitionDef> = self.disk_layout.partitions().into();
+                //                 partitions.retain(|p| p.label.as_deref() != Some(&old_label));
+                //                 partitions.push(new_def);
+                //
+                //                 self.disk_layout.part
+                //
+                //                 PARTITION_BROKER.send(PartitionMsg::AdvancedDisk(DiskPartitionMsg::Add(
+                //                     self.disk_layout.clone(),
+                //                 )));
             }
         }
         self.update_view(widgets, sender);

@@ -1,5 +1,5 @@
 use crate::{
-    modules::disk::PartitionDef,
+    modules::disk::{Content, LUKS_PASSWORD_FILE, LuksContent, PartitionDef},
     ui::partitions::{advanced_disks::utils::to_disko_str_ui, luks_password::IS_ENCRYTION_ENABLED},
 };
 use gettextrs::gettext;
@@ -27,11 +27,13 @@ pub enum PartitionRowMsg {
     SetBoot(bool),
     Delete,
     EncryptionStatus(bool),
+    SetEncryption,
 }
 
 #[derive(Debug)]
 pub enum PartitionOut {
     Delete(String),
+    LuksPartition(String, PartitionDef),
 }
 
 #[relm4::factory(pub)]
@@ -62,7 +64,9 @@ impl FactoryComponent for Partition {
                 set_tooltip_text: Some(&gettext("Encryption password not set yet")),
                 set_icon_name: "feather-unlock-symbolic",
                 add_css_class: "flat",
-                // connect_clicked => AppMsg::SelectMode(SelectModeMsg::OpenFile),
+                connect_clicked[index, sender = sender.clone()] => move |_| {
+                    sender.input(PartitionRowMsg::SetEncryption)
+                },
                 #[watch]
                 set_visible: !self.is_ecrypted && self.is_ecryption_enabled,
             },
@@ -107,7 +111,7 @@ impl FactoryComponent for Partition {
     }
     fn init_widgets(
         &mut self,
-        _index: &DynamicIndex,
+        index: &DynamicIndex,
         root: Self::Root,
         _returned_widget: &<Self::ParentWidget as FactoryView>::ReturnedWidget,
         sender: FactorySender<Self>,
@@ -133,7 +137,7 @@ impl FactoryComponent for Partition {
 
         widgets
     }
-    fn update(&mut self, msg: Self::Input, _sender: FactorySender<Self>) {
+    fn update(&mut self, msg: Self::Input, sender: FactorySender<Self>) {
         match msg {
             PartitionRowMsg::SetSwap(status) => {
                 self.is_swap = status;
@@ -142,11 +146,29 @@ impl FactoryComponent for Partition {
                 self.is_boot = status;
             }
             PartitionRowMsg::Delete => {
-                _sender.output(PartitionOut::Delete(
+                sender.output(PartitionOut::Delete(
                     self.partition_disko.label.clone().unwrap(),
                 ));
             }
             PartitionRowMsg::EncryptionStatus(s) => self.is_ecryption_enabled = s,
+            PartitionRowMsg::SetEncryption => {
+                let label = self.partition_disko.label.clone().unwrap();
+                let luks_label = format!("crypt-{}", label.clone());
+                let content = self.partition_disko.content.clone().unwrap();
+
+                let luks = Content::Luks(
+                    LuksContent::new(luks_label, Some(LUKS_PASSWORD_FILE.into()), content)
+                        .allow_discards(),
+                );
+
+                self.partition_disko.content = luks.into();
+                self.is_ecrypted = true;
+
+                sender.output(PartitionOut::LuksPartition(
+                    label,
+                    self.partition_disko.clone(),
+                ));
+            }
         }
     }
 }

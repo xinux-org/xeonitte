@@ -33,7 +33,6 @@ pub struct PartitionModel {
 
     method: PartitionMethod,
     schema: PartitionSchema,
-    encryption_enabled: bool,
     luks_password: Controller<LuksPasswordComponent>,
     hibernation: Controller<Hibernation>,
     disks_list: Vec<Disk>,
@@ -45,8 +44,6 @@ pub enum PartitionMsg {
     SetFullDisk(String, String, u64),
     SetEncryption,
     SetHibernation(bool),
-    SetPassphrase,
-    SetPassphraseConfirm,
     CheckSelected,
     Refresh,
     // Advanced page only
@@ -122,7 +119,6 @@ impl SimpleComponent for PartitionModel {
             schema: PartitionSchema::FullDisk(FullDiskOptions::default()),
             luks_password: luks_model,
             hibernation: hibernation_model,
-            encryption_enabled: true,
         };
 
         // Setup default mountpoint at start. When refreshed, again
@@ -152,8 +148,6 @@ impl SimpleComponent for PartitionModel {
 
                 self.refresh_partition_method(self.disks_list.clone());
 
-                self.encryption_enabled = self.method == PartitionMethod::Basic;
-
                 sender.output_sender().emit(AppMsg::SetCanGoForward(false));
             }
             PartitionMsg::SetMethod(method) => {
@@ -164,10 +158,9 @@ impl SimpleComponent for PartitionModel {
                 self.method = method;
 
                 // TODO: needs refactor PartitionMsg::SetMethod in another branch
-                self.luks_password.emit(LuksPasswordMsg::SetAdvanced(
-                    self.method == PartitionMethod::Advanced,
-                ));
-                self.encryption_enabled = false;
+                // self.luks_password.emit(LuksPasswordMsg::SetAdvanced(
+                //     self.method == PartitionMethod::Advanced,
+                // ));
 
                 let _ = sender.output(AppMsg::SetCanGoForward(false));
                 sender.input(PartitionMsg::Refresh);
@@ -188,31 +181,17 @@ impl SimpleComponent for PartitionModel {
                 trace!("Schema: {:?}", self.schema);
             }
             PartitionMsg::SetEncryption => {
+                let password_valid: bool = self.luks_password.model().is_password_valid;
+                let passphrase =
+                    password_valid.then_some(self.luks_password.model().passphrase.clone());
+
                 match &mut self.schema {
                     PartitionSchema::FullDisk(opts) => {
-                        opts.encryption = self.luks_password.model().encryption_enabled;
-                        opts.passphrase = (self.luks_password.model().encryption_enabled
-                            && !self.luks_password.model().passphrase.is_empty())
-                        .then_some(self.luks_password.model().passphrase.clone());
+                        opts.encryption = password_valid;
+                        opts.passphrase = passphrase;
                     }
                     PartitionSchema::Custom(_disks) => {}
                 }
-                sender.input(PartitionMsg::CheckSelected);
-            }
-            PartitionMsg::SetPassphrase => {
-                trace!("SetPassphrase");
-                match &mut self.schema {
-                    PartitionSchema::FullDisk(opts) => {
-                        opts.passphrase = (self.luks_password.model().encryption_enabled
-                            && !self.luks_password.model().passphrase.is_empty())
-                        .then_some(self.luks_password.model().passphrase.clone());
-                    }
-                    PartitionSchema::Custom(_d) => {}
-                }
-                sender.input(PartitionMsg::CheckSelected);
-            }
-            PartitionMsg::SetPassphraseConfirm => {
-                trace!("SetPassphraseConfirm");
                 sender.input(PartitionMsg::CheckSelected);
             }
             PartitionMsg::SetHibernation(x) => {
@@ -223,10 +202,13 @@ impl SimpleComponent for PartitionModel {
                 trace!("PartitionMsg::CheckSelected: {:?}", self.schema);
 
                 // Check password validity if encryption is enabled
-                let password_valid = !self.luks_password.model().encryption_enabled
-                    || (!self.luks_password.model().passphrase.is_empty()
-                        && self.luks_password.model().passphrase
-                            == self.luks_password.model().passphrase_confirm);
+
+                // match self.method() {
+                //     PartitionMethod::Basic => todo!(),
+                //     PartitionMethod::Advanced => todo!(),
+                // };
+
+                let password_valid: bool = self.luks_password.model().is_password_valid;
 
                 match &self.schema {
                     PartitionSchema::FullDisk(_) => {
@@ -289,7 +271,7 @@ impl PartitionModel {
             match msg {
                 DiskPartitionMsg::Add(disk_layout) => {
                     disks_new.retain(|d| d.device.ne(&disk_layout.device));
-                    debug!("luksed disk_layout:::::::::::::::: {:?}", disk_layout);
+                    debug!("luksed disk_layout:::::::::::::::: {:#?}", disk_layout);
                     disks_new.push(disk_layout);
                 }
                 DiskPartitionMsg::Delete(disk_layout) => {
