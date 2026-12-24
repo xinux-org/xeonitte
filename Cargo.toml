@@ -1,9 +1,54 @@
-[workspace.package]
-
+[package]
 name = "xeonitte"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+default-run = "xeonitte"
+
+[dependencies]
+# GNOME
+relm4.workspace = true
+relm4-components.workspace = true
+libgweather.workspace = true
+vte.workspace = true
+gnome-desktop.workspace = true
+
+tokio.workspace = true
+tracker.workspace = true
+serde_json.workspace = true
+serde.workspace = true
+simplelog.workspace = true
+anyhow.workspace = true
+thiserror.workspace = true
+size.workspace = true
+distinst-disks.workspace = true
+reqwest.workspace = true
+gettext-rs.workspace = true
+regex.workspace = true
+log.workspace = true
+
+report.workspace = true
+utils.workspace = true
+garde.workspace = true
+relm4-icons.workspace = true
+struct-patch.workspace = true
+lsblk.workspace = true
+
+disko.workspace = true
+
+[build-dependencies]
+relm4-icons-build = "0.11.0"
+
+[lints.rust]
+unused_must_use = "allow"
+
+[workspace]
+members = [".", "xeonitte-helper", "test-config", "disko"]
+default-members = [".", "xeonitte-helper"]
+
+[workspace.package]
 version = "0.1.0"
 edition = "2024"
-default-run = "xeonitte"
 authors = [
   "Sokhibjon Orzikulov <sakhib@orzklv.uz>",
   "Victor Fuentes <vlinkz@snowflakeos.org>",
@@ -38,15 +83,8 @@ relm4-icons = "0.11.0"
 struct-patch = "0.12.7"
 lsblk = "0.6.1"
 
+# shared by xeonitte-helper / test-config
+clap = { version = "4.6.10", features = ["derive"] }
+libparted = "0.1.5"
+
 disko = { path = "./disko" }
-
-[workspace.build-dependencies]
-relm4-icons-build = "0.11.0"
-
-[workspace]
-resolver = "2"
-members = ["xeonitte-helper", "test-config", "disko"]
-default-members = ["xeonitte-helper"]
-
-# [lints.rust]
-# unused_must_use = "allow"
