@@ -4,7 +4,10 @@ use super::{
     fs::Content,
     size::{PartitionSize, Size, SizeUnit},
 };
-use crate::modules::nix::{NixExpr, NixModule, ToNix};
+use crate::modules::{
+    disk::{LUKS_PASSWORD_FILE, LuksContent},
+    nix::{NixExpr, NixModule, ToNix},
+};
 
 // ── Error ─────────────────────────────────────────────────────────────────────
 
@@ -208,6 +211,40 @@ impl DiskLayout {
         next.ops.push(op);
         next.partitions.remove(pos);
         Ok(next)
+    }
+
+    // Returned Disklayout with luksed partition does not affect to
+    // partition factory in UI so store Disklayout separately
+    pub fn wrap_to_luks_partition(&self, def: PartitionDef) -> Result<Self, LayoutError> {
+        let mut def = def.clone();
+        let label = def.label.clone().unwrap();
+
+        let mut disk = self.remove_partition(&label)?;
+
+        let luks_label = format!("luks-{}", label);
+        let luks = Content::Luks(
+            LuksContent::new(
+                luks_label,
+                Some(LUKS_PASSWORD_FILE.into()),
+                def.content.unwrap(),
+            )
+            .allow_discards(),
+        );
+
+        def.content = Some(luks);
+
+        disk = disk.add_partition(def)?;
+        Ok(disk)
+    }
+
+    // UI stores one of these Filesystem, Btrfs, Swap.
+    // Remove luksed def then add back plaint content
+    pub fn unwrap_luks_partition(&self, def: PartitionDef) -> Result<Self, LayoutError> {
+        let label = def.label.clone().unwrap();
+        let mut disk = self.remove_partition(&label)?;
+
+        disk = disk.add_partition(def)?;
+        Ok(disk)
     }
 
     // ── Nix generation ───────────────────────────────────────────────────────
@@ -663,5 +700,41 @@ mod tests {
         let used = layout.used_space::<GiB>().value * GB;
         let free = layout.free_space::<GiB>().value * GB;
         assert_eq!(used + free, total);
+    }
+
+    #[test]
+    fn wrap_to_luks_partition() {
+        let mut layout = DiskLayout::new("/dev/sda", 100 * GB);
+
+        let def = mounted("root", "/");
+
+        layout = layout.add_partition(def.clone()).unwrap();
+        layout = layout.wrap_to_luks_partition(def).unwrap();
+
+        let has_luks = layout
+            .partitions
+            .iter()
+            .any(|p| p.content.as_ref().is_some_and(Content::has_luks));
+
+        assert!(has_luks);
+    }
+
+    #[test]
+    fn unwrap_luks_partition() {
+        let mut layout = DiskLayout::new("/dev/sda", 100 * GB);
+
+        let def = mounted("root", "/");
+
+        layout = layout.add_partition(def.clone()).unwrap();
+        layout = layout.wrap_to_luks_partition(def.clone()).unwrap();
+
+        layout = layout.unwrap_luks_partition(def).unwrap();
+
+        let has_luks = layout
+            .partitions
+            .iter()
+            .any(|p| p.content.as_ref().is_some_and(Content::has_luks));
+
+        assert!(!has_luks);
     }
 }
