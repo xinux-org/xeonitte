@@ -153,7 +153,6 @@ impl Component for KeyboardModel {
 
         for layout in layouts {
             let layoutinfo = xkb.layout_info(&layout);
-
             if let Some((Some(name), Some(lang), Some(country), Some(variant))) = layoutinfo {
                 layoutvec.push(Layout {
                     title: layout.into(),
@@ -164,51 +163,14 @@ impl Component for KeyboardModel {
                 });
             }
         }
-        layoutvec.sort_by(|a, b| a.title.cmp(&b.title));
-        let mut countries = layoutvec
+        layoutvec.sort_by(|a, b| a.name.cmp(&b.name));
+        let layouts = layoutvec
             .clone()
-            .iter()
-            .map(|layout| layout.language.clone())
-            .filter(|x| x != "custom")
-            .collect::<Vec<_>>();
-        countries.dedup();
-        println!("Pre sort");
-        countries.sort_by(|a, b| {
-            let aname = gnome_desktop::country_from_code(&a.to_uppercase(), None)
-                .map(|x| x.to_string())
-                .or_else(|| {
-                    layoutvec
-                        .iter()
-                        .find(|layout| &layout.language == a)
-                        .and_then(|layout| {
-                            layout.title.split('(').nth(0).map(|s| s.trim().to_string())
-                        })
-                });
-            let bname = gnome_desktop::country_from_code(&b.to_uppercase(), None)
-                .map(|x| x.to_string())
-                .or_else(|| {
-                    layoutvec
-                        .iter()
-                        .find(|layout| &layout.language == b)
-                        .and_then(|layout| {
-                            layout.title.split('(').nth(0).map(|s| s.trim().to_string())
-                        })
-                });
-            aname.cmp(&bname)
-        });
-        println!("Post sort");
+            .into_iter()
+            .filter(|l| l.language != "custom")
+            .map(|l| (l.title, l.name))
+            .collect();
 
-        // layout title and custom name to show in selector
-        let mut layouts: Vec<(String, String)> = vec![];
-        for country in countries {
-            for layout in layoutvec
-                .clone()
-                .into_iter()
-                .filter(|l| l.language == country)
-            {
-                layouts.push((layout.title.clone(), layout.name.clone()));
-            }
-        }
         let dialog = Dialog::builder()
             .launch_with_broker(
                 SelectorInit {
