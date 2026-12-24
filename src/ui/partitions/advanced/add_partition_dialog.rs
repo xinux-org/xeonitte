@@ -6,6 +6,7 @@ use relm4::adw::{self, prelude::*};
 use relm4::factory::FactoryVecDeque;
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
 
+use crate::modules::disk::layout::Label;
 use crate::modules::disk::{
     self, BtrfsContent, BtrfsSubvolume, Content, DiskLayout, Fs, LayoutError, PartitionDef,
     PartitionSize, SwapContent,
@@ -452,8 +453,7 @@ impl Component for AddPartitionDialogModel {
                 let used_labels = Self::get_unique_label(self.disk_layout.partitions().iter())
                     .unwrap_or_default();
 
-                self.is_label_name_valid =
-                    !label.is_empty() && !used_labels.contains(label.as_str());
+                self.is_label_name_valid = !label.is_empty() && !used_labels.contains(label);
                 self.label_name = label;
             }
             AddPartitionDialogInput::ChangeSizeUnit(unit) => {
@@ -508,11 +508,11 @@ impl AddPartitionDialogModel {
     // TODO. Check all disks not one disk.
     fn get_unique_label<'a>(
         partitions: impl Iterator<Item = &'a PartitionDef>,
-    ) -> Result<HashSet<&'a str>, LayoutError> {
-        let mut labels: HashSet<&str> = HashSet::new();
+    ) -> Result<HashSet<&'a Label>, LayoutError> {
+        let mut labels: HashSet<Label> = HashSet::new();
 
         for p in partitions {
-            if let Some(label) = p.label.as_deref() {
+            if let Some(label) = p.label.clone() {
                 labels
                     .insert(label)
                     .then_some(())

@@ -1,10 +1,12 @@
-use std::collections::{BTreeMap, HashSet};
-
 use super::{
     fs::Content,
     size::{PartitionSize, Size, SizeUnit},
 };
 use crate::modules::nix::{NixExpr, NixModule, ToNix};
+use std::{
+    collections::{BTreeMap, HashSet},
+    fmt::{Display, Formatter},
+};
 
 // ── Error ─────────────────────────────────────────────────────────────────────
 
@@ -24,10 +26,14 @@ pub enum LayoutError {
     MissingMountpoints(Vec<String>),
     /// A partition label is used more than once (forall disks).
     #[error("partition label {0:?} is already in use")]
-    DuplicateLabel(String),
+    DuplicateLabel(Label),
     /// A mountpoint is used more than once (forall disks).
     #[error("mountpoint {0:?} is already in use")]
     DuplicateMountpoint(String),
+    #[error("Partition label must not start with number: {0:?}")]
+    LabelStartsWithNumber(String),
+    #[error("Partition label must not include non ascii character: {0:?}")]
+    LabelNonAscii(String),
 }
 
 /// Mountpoints every layout must provide unless overridden via
@@ -65,11 +71,44 @@ impl SizeOp {
     }
 }
 
+// ── Label for PartitionDef ───────────────────────────────────────────────────
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct Label(String);
+
+impl Label {
+    pub fn new(label: String) -> Result<Self, LayoutError> {
+        if label.chars().next().is_some_and(|c| c.is_ascii_digit()) {
+            return Err(LayoutError::LabelStartsWithNumber(label.to_string()));
+        } else if !label.is_ascii() {
+            return Err(LayoutError::LabelNonAscii(label.to_string()));
+        }
+        Ok(Label(label))
+    }
+}
+
+impl Display for Label {
+    fn fmt(&self, f: &mut Formatter) -> std::fmt::Result {
+        write!(f, "{}", self.0)
+    }
+}
+
+impl From<&str> for Label {
+    fn from(s: &str) -> Self {
+        Self(s.to_string())
+    }
+}
+
+impl From<String> for Label {
+    fn from(s: String) -> Self {
+        Self(s)
+    }
+}
+
 // ── PartitionDef ─────────────────────────────────────────────────────────────
 
 #[derive(Debug, Clone)]
 pub struct PartitionDef {
-    pub label: Option<String>,
+    pub label: Option<Label>,
     pub size: PartitionSize,
     pub type_code: Option<String>,
     /// `None` is BIOS-boot compatibility slot (no filesystem content).
@@ -190,11 +229,11 @@ impl DiskLayout {
         Ok(next)
     }
 
-    pub fn remove_partition(&self, label: &str) -> Result<Self, LayoutError> {
+    pub fn remove_partition(&self, label: Label) -> Result<Self, LayoutError> {
         let pos = self
             .partitions
             .iter()
-            .position(|p| p.label.as_deref() == Some(label))
+            .position(|p| p.label.as_ref() == Some(&label))
             .ok_or_else(|| LayoutError::PartitionNotFound(label.to_string()))?;
 
         let def = &self.partitions[pos];
@@ -285,15 +324,15 @@ pub fn validate_layouts(layouts: &[DiskLayout]) -> Result<(), LayoutError> {
 
 // Fails on the first label or mountpoint that appears twice.
 fn check_unique<'a>(partitions: impl Iterator<Item = &'a PartitionDef>) -> Result<(), LayoutError> {
-    let mut labels: HashSet<&str> = HashSet::new();
+    let mut labels: HashSet<Label> = HashSet::new();
     let mut mounts: HashSet<&str> = HashSet::new();
 
     for p in partitions {
-        if let Some(label) = p.label.as_deref() {
+        if let Some(label) = p.label.clone() {
             labels
-                .insert(label)
+                .insert(label.clone())
                 .then_some(())
-                .ok_or_else(|| LayoutError::DuplicateLabel(label.into()))?;
+                .ok_or_else(|| LayoutError::DuplicateLabel(label))?;
         }
 
         p.content
@@ -377,7 +416,7 @@ impl ToNix for PartitionDef {
         }
         m.insert("size".into(), NixExpr::Str(self.size.to_disko_str()));
         if let Some(label) = &self.label {
-            m.insert("label".into(), NixExpr::Str(label.clone()));
+            m.insert("label".into(), NixExpr::Str(label.to_string()));
         }
         if let Some(content) = &self.content {
             m.insert("content".into(), content.to_nix());
@@ -396,14 +435,14 @@ mod tests {
 
     const GB: u64 = 1024 * 1024 * 1024;
 
-    fn simple_part(label: &str, gib: u64) -> PartitionDef {
+    fn simple_part(label: Option<Label>, gib: u64) -> PartitionDef {
         custom_simple_part(label, "/", gib)
     }
 
-    fn custom_simple_part(label: &str, mount: &str, gib: u64) -> PartitionDef {
+    fn custom_simple_part(label: Option<Label>, mount: &str, gib: u64) -> PartitionDef {
         PartitionDef {
             type_code: None,
-            label: Some(label.into()),
+            label,
             size: PartitionSize::Gib(Size::new(gib)),
             content: Some(Content::Filesystem(Fs::linux(LinuxFs::Ext4, mount))),
         }
@@ -412,7 +451,9 @@ mod tests {
     #[test]
     fn add_fits() {
         let layout = DiskLayout::new("/dev/sda", 100 * GB);
-        let layout = layout.add_partition(simple_part("root", 50)).unwrap();
+        let label = Label::new("root".into()).ok();
+        let layout = layout.add_partition(simple_part(label, 50)).unwrap();
+
         assert_eq!(layout.free_space::<GiB>().value, 50);
         assert_eq!(layout.used_space::<GiB>().value, 50);
     }
@@ -420,7 +461,8 @@ mod tests {
     #[test]
     fn add_too_large() {
         let layout = DiskLayout::new("/dev/sda", 10 * GB);
-        let err = layout.add_partition(simple_part("root", 20)).unwrap_err();
+        let label = Label::new("root".into()).ok();
+        let err = layout.add_partition(simple_part(label, 20)).unwrap_err();
         assert!(matches!(err, LayoutError::InsufficientSpace { .. }));
     }
 
@@ -435,22 +477,27 @@ mod tests {
                 content: None,
             })
             .unwrap();
-        let err = layout.add_partition(simple_part("extra", 1)).unwrap_err();
+        let label = Label::new("root".into()).ok();
+        let err = layout.add_partition(simple_part(label, 1)).unwrap_err();
         assert!(matches!(err, LayoutError::FillPartitionExists));
     }
 
     #[test]
     fn remove_restores_space() {
         let layout = DiskLayout::new("/dev/sda", 100 * GB);
-        let layout = layout.add_partition(simple_part("root", 40)).unwrap();
-        let layout = layout.remove_partition("root").unwrap();
+        let label = Label::new("root".into()).ok();
+        let layout = layout
+            .add_partition(simple_part(label.clone(), 40))
+            .unwrap();
+        let layout = layout.remove_partition(label.unwrap()).unwrap();
         assert_eq!(layout.free_space::<GiB>().value, 100);
     }
 
     #[test]
     fn remove_fill_restores_space() {
+        let label = Label::new("root".into()).ok();
         let layout = DiskLayout::new("/dev/sda", 100 * GB)
-            .add_partition(simple_part("data", 10))
+            .add_partition(simple_part(label, 10))
             .unwrap()
             .add_partition(PartitionDef {
                 label: Some("root".into()),
@@ -461,13 +508,15 @@ mod tests {
             .unwrap();
         assert_eq!(layout.free_space::<MiB>().value, 0);
 
-        let layout = layout.remove_partition("root").unwrap();
+        let label = Label::new("root".into()).ok();
+        let layout = layout.remove_partition(label.unwrap()).unwrap();
         assert_eq!(layout.free_space::<GiB>().value, 90);
     }
 
     #[test]
     fn remove_not_found() {
         let layout = DiskLayout::new("/dev/sda", 100 * GB);
+        let label = Label::new("root".into()).ok();
         assert!(matches!(
             layout.remove_partition("ghost"),
             Err(LayoutError::PartitionNotFound(_))
@@ -492,7 +541,8 @@ mod tests {
             other => panic!("unexpected: {other:?}"),
         }
 
-        let layout = layout.add_partition(simple_part("root", 10)).unwrap();
+        let label = Label::new("root".into()).ok();
+        let layout = layout.add_partition(simple_part(label, 10)).unwrap();
         assert_eq!(layout.missing_mountpoints(), ["/boot"]);
 
         let layout = layout.add_partition(esp_part()).unwrap();
@@ -501,9 +551,10 @@ mod tests {
 
     #[test]
     fn required_partitions_override() {
+        let label = Label::new("root".into()).ok();
         let layout = DiskLayout::new("/dev/sda", 100 * GB)
             .required_partitions(&["/"])
-            .add_partition(simple_part("root", 10))
+            .add_partition(simple_part(label, 10))
             .unwrap();
         assert!(layout.validate().is_ok());
 
@@ -540,8 +591,9 @@ mod tests {
 
     #[test]
     fn validate_across_disks() {
+        let label = Label::new("root".into()).ok();
         let sda = DiskLayout::new("/dev/sda", 100 * GB)
-            .add_partition(simple_part("root", 10))
+            .add_partition(simple_part(label, 10))
             .unwrap();
         let sdb = DiskLayout::new("/dev/sdb", 100 * GB)
             .add_partition(esp_part())
@@ -565,12 +617,13 @@ mod tests {
 
     #[test]
     fn duplicate_label_on_same_disk_rejected() {
+        let label = Label::new("root".into()).unwrap();
         let layout = DiskLayout::new("/dev/sda", 100 * GB)
             .add_partition(mounted("root", "/"))
             .unwrap();
         assert!(matches!(
             layout.add_partition(mounted("root", "/home")),
-            Err(LayoutError::DuplicateLabel(l)) if l == "root"
+            Err(LayoutError::DuplicateLabel(l)) if l == label
         ));
     }
 
@@ -608,6 +661,7 @@ mod tests {
 
     #[test]
     fn duplicate_label_across_disks_rejected() {
+        let label = Label::new("root".into()).unwrap();
         let sda = DiskLayout::new("/dev/sda", 100 * GB)
             .add_partition(esp_part())
             .unwrap()
@@ -618,7 +672,7 @@ mod tests {
             .unwrap();
         assert!(matches!(
             validate_layouts(&[sda, sdb]),
-            Err(LayoutError::DuplicateLabel(l)) if l == "root"
+            Err(LayoutError::DuplicateLabel(l)) if l == label
         ));
     }
 
@@ -654,10 +708,12 @@ mod tests {
     #[test]
     fn total_used_free_consistent() {
         let total = 100 * GB;
+        let label_a = Label::new("root".into()).ok();
+        let label_b = Label::new("root".into()).ok();
         let layout = DiskLayout::new("/dev/sda", total)
-            .add_partition(custom_simple_part("a", "/", 30))
+            .add_partition(custom_simple_part(label_a, "/", 30))
             .unwrap()
-            .add_partition(custom_simple_part("b", "/nix", 20))
+            .add_partition(custom_simple_part(label_b, "/nix", 20))
             .unwrap();
 
         let used = layout.used_space::<GiB>().value * GB;

@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
+use crate::modules::disk::layout::Label;
+
 /// A typed Nix expression value.
 ///
 /// Variants are tried in declaration order by serde's untagged deserializer,
@@ -61,6 +63,11 @@ impl From<String> for NixExpr {
         NixExpr::Str(s)
     }
 }
+// impl From<Label> for NixExpr {
+//     fn from(s: Label) -> Self {
+//         NixExpr::Str(s.to_string())
+//     }
+// }
 impl<T: Into<NixExpr>> From<Vec<T>> for NixExpr {
     fn from(v: Vec<T>) -> Self {
         NixExpr::List(v.into_iter().map(Into::into).collect())
