@@ -1,24 +1,32 @@
-# name: Disk Layout CI
+name: Disk layout VM tests (Xeonitte)
 
-# on: [push, pull_request]
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "disko/**"
+      - "test-config/**"
+      - "Cargo.lock"
+      - ".forgejo/workflows/disk-tests.yml"
+  pull_request:
+    paths:
+      - "disko/**"
+      - "test-config/**"
+      - "Cargo.lock"
+      - ".forgejo/workflows/disk-tests.yml"
 
-# env:
-#   NIX_CONFIG: "experimental-features = nix-command flakes"
+jobs:
+  vm-tests:
+    runs-on: native
 
-# jobs:
-#   vm-tests:
-#     name: NixOS VM tests
-#     runs-on: native
-#     steps:
-#       - uses: actions/checkout@v4
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v6
 
-#       - name: Run NixOS disko VM tests
-#         run: |
-#           nixpkgs=$(nix eval --raw --impure --expr \
-#             "(builtins.getFlake \"path:$(pwd)/test-config\").inputs.nixpkgs.outPath")
-#           NIX_PATH="nixpkgs=${nixpkgs}" \
-#           nix flake check ./test-config \
-#             --option extra-system-features "nixos-test kvm benchmark big-parallel" \
-#             --max-jobs 1 \
-#             --keep-going \
-#             --impure
+      - name: Run disko VM tests
+        run: |
+          nix flake check ./test-config -L --show-trace \
+            --option extra-system-features "nixos-test kvm benchmark big-parallel" \
+            --max-jobs 1 \
+            --keep-going
