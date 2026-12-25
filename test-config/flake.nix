@@ -31,9 +31,9 @@
         src = ../.;
         buildAndTestSubdir = "test-config";
 
-        cargoDeps = pkgs.rustPlatform.fetchCargoVendor {
-          src = ../.;
-          hash = "sha256-KzIuZ91lDpHw+xA1gXecr2JqpzwzP4X1w+If2FjnAU4=";
+        cargoLock = {
+          lockFile = ../Cargo.lock;
+          allowBuiltinFetchGit = true;
         };
 
         nativeBuildInputs = with pkgs; [
@@ -52,6 +52,9 @@
       # Run one:   nix build .#checks.x86_64-linux.canonical-no-swap
       checks.x86_64-linux = import ./tests { inherit pkgs diskoLib generatedConfigs; };
 
-      packages.x86_64-linux.default = generatedConfigs;
+      packages.x86_64-linux = {
+        default = generatedConfigs;
+        test-config = testConfig;
+      };
     };
 }
