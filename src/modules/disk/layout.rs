@@ -1,3 +1,5 @@
+use serde::{Deserialize, Serialize};
+
 use super::{
     fs::Content,
     size::{PartitionSize, Size, SizeUnit},
@@ -72,7 +74,7 @@ impl SizeOp {
 }
 
 // ── Label for PartitionDef ───────────────────────────────────────────────────
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Hash, Ord, PartialOrd)]
 pub struct Label(String);
 
 impl Label {
@@ -99,6 +101,12 @@ impl TryFrom<&str> for Label {
 
     fn try_from(s: &str) -> Result<Self, Self::Error> {
         Self::new(s.to_string())
+    }
+}
+
+impl From<Label> for String {
+    fn from(l: Label) -> Self {
+        l.0
     }
 }
 
@@ -271,8 +279,11 @@ impl DiskLayout {
             .partitions
             .iter()
             .map(|p| {
-                let label = p.label.clone().unwrap_or_else(|| "part".into());
-                (label, p.to_nix())
+                let label = p
+                    .label
+                    .clone()
+                    .unwrap_or_else(|| Label::try_from("part").unwrap());
+                (label.to_string(), p.to_nix())
             })
             .collect();
 
@@ -384,7 +395,7 @@ pub fn layouts_to_nix_module(layouts: &[DiskLayout]) -> NixModule {
             let partitions: BTreeMap<String, NixExpr> = l
                 .partitions()
                 .iter()
-                .map(|p| (p.label.clone().unwrap_or_else(|| "part".into()), p.to_nix()))
+                .map(|p| (p.label.clone().unwrap().to_string(), p.to_nix()))
                 .collect();
             let gpt = NixExpr::Attrs(BTreeMap::from([
                 ("type".into(), "gpt".into()),

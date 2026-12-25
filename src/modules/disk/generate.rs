@@ -2,6 +2,7 @@ use super::fs::{Content, Fs, LinuxFs, LuksContent, SwapContent};
 use super::layout::{DiskLayout, LayoutError, PartitionDef, layouts_to_nix_module};
 use super::ops::LUKS_PASSWORD_FILE;
 use super::size::{GiB, PartitionSize, Size as DiskSize};
+use crate::modules::disk::layout::Label;
 use crate::modules::nix::NixModule;
 use crate::{
     get_memory_size, get_storage_size,
@@ -36,8 +37,9 @@ pub fn build_full_disk_layout(
 }
 
 fn boot_slot() -> PartitionDef {
+    let label = Label::try_from("BOOT").ok();
     PartitionDef {
-        label: Some("BOOT".into()),
+        label,
         size: PartitionSize::Mib(DiskSize::new(1)),
         type_code: Some("EF02".into()),
         content: None,
@@ -45,8 +47,9 @@ fn boot_slot() -> PartitionDef {
 }
 
 fn esp_slot() -> PartitionDef {
+    let label = Label::try_from("ESP").ok();
     PartitionDef {
-        label: Some("ESP".into()),
+        label,
         size: PartitionSize::Gib(DiskSize::new(2)),
         type_code: Some("EF00".into()),
         content: Some(Content::Filesystem(Fs::efi("/boot"))),
@@ -54,23 +57,24 @@ fn esp_slot() -> PartitionDef {
 }
 
 fn swap_slot(size: DiskSize<GiB>, encrypted: bool) -> PartitionDef {
+    let label = Label::try_from("SWAP").ok();
     let swap = Content::Swap(SwapContent {
         resume_device: true,
         ..Default::default()
     });
     let (label, content) = if encrypted {
         (
-            "SWAP",
+            label,
             Content::Luks(
                 LuksContent::new("cryptswap", Some(LUKS_PASSWORD_FILE.into()), swap)
                     .allow_discards(),
             ),
         )
     } else {
-        ("swap", swap)
+        (label, swap)
     };
     PartitionDef {
-        label: Some(label.into()),
+        label,
         size: PartitionSize::Gib(size),
         type_code: None,
         content: Some(content),
@@ -78,19 +82,22 @@ fn swap_slot(size: DiskSize<GiB>, encrypted: bool) -> PartitionDef {
 }
 
 fn root_slot(encrypted: bool) -> PartitionDef {
+    let label_luks = Label::try_from("luks").ok();
+    let label_root = Label::try_from("root").ok();
+
     let root = Content::Filesystem(Fs::linux(LinuxFs::Ext4, "/"));
     let (label, content) = if encrypted {
         (
-            "luks",
+            label_luks,
             Content::Luks(
                 LuksContent::new("crypted", Some(LUKS_PASSWORD_FILE.into()), root).allow_discards(),
             ),
         )
     } else {
-        ("root", root)
+        (label_root, root)
     };
     PartitionDef {
-        label: Some(label.into()),
+        label,
         size: PartitionSize::remaining(),
         type_code: None,
         content: Some(content),
