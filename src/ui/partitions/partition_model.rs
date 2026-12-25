@@ -13,11 +13,10 @@ use crate::{
     },
     utils::SizeType,
 };
-use disko::disk::{CustomOptions, CustomPartition, FullDiskOptions, PartitionSchema};
 use gettextrs::gettext;
 use log::{debug, error, info, trace};
 use relm4::{adw::prelude::*, factory::*, *};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use size::Size;
 use std::{collections::HashMap, convert::identity, process::Command};
 

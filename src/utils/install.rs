@@ -1,5 +1,6 @@
 use super::parse::ConfigType;
 use super::report::ErrorPhase;
+use crate::ui::partitions::partition_model::PartitionSchema;
 use crate::utils::flow::Choice;
 use crate::utils::make_config::{MakeConfig, makeconfig};
 use crate::{
@@ -11,7 +12,6 @@ use crate::{
     utils::disko::{Devices, LUKS_PASSWORD_FILE},
 };
 use anyhow::{Context, Result, anyhow};
-use disko::disk::PartitionSchema;
 use log::{error, info};
 use relm4::*;
 use std::{
