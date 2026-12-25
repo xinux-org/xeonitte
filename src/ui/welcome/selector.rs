@@ -156,9 +156,11 @@ impl SimpleComponent for Selector {
             .launch(gtk::Box::default())
             .forward(sender.output_sender(), identity);
 
-        let mut result_rows = FactoryVecDeque::builder()
+        let result_rows = FactoryVecDeque::builder()
             .launch(gtk::Box::default())
-            .forward(sender.output_sender(), identity);
+            .forward(sender.input_sender(), |output| match output {
+                SelectorRowOutput::Select(key) => SelectorMsg::Select(key),
+            });
 
         // add rows to the selector component's factory
         let group = gtk::ToggleButton::new();
