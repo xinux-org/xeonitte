@@ -28,5 +28,5 @@ jobs:
         run: |
           nix flake check ./test-config -L --show-trace \
             --option extra-system-features "nixos-test kvm benchmark big-parallel" \
-            --max-jobs 1 \
+            --max-jobs 4 \
             --keep-going
