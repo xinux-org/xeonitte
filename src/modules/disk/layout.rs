@@ -85,7 +85,7 @@ impl Label {
             return Err(LayoutError::LabelEmpty);
         } else if label.chars().next().is_some_and(|c| c.is_ascii_digit()) {
             return Err(LayoutError::LabelStartsWithNumber(label.to_string()));
-        } else if !label.chars().any(|l| l.is_ascii_alphabetic()) {
+        } else if !label.chars().all(|l| l.is_ascii_alphabetic()) {
             return Err(LayoutError::LabelNonAscii(label.to_string()));
         }
         Ok(Label(label))
