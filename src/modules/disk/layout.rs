@@ -36,6 +36,8 @@ pub enum LayoutError {
     LabelStartsWithNumber(String),
     #[error("Partition label must not include non ascii character: {0:?}")]
     LabelNonAscii(String),
+    #[error("Partition label must not be empty")]
+    LabelEmpty,
 }
 
 /// Mountpoints every layout must provide unless overridden via
@@ -79,7 +81,9 @@ pub struct Label(String);
 
 impl Label {
     fn new(label: String) -> Result<Self, LayoutError> {
-        if label.chars().next().is_some_and(|c| c.is_ascii_digit()) {
+        if label.is_empty() {
+            return Err(LayoutError::LabelEmpty);
+        } else if label.chars().next().is_some_and(|c| c.is_ascii_digit()) {
             return Err(LayoutError::LabelStartsWithNumber(label.to_string()));
         } else if !label.is_ascii() {
             return Err(LayoutError::LabelNonAscii(label.to_string()));
