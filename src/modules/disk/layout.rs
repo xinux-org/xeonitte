@@ -81,11 +81,11 @@ pub struct Label(String);
 
 impl Label {
     fn new(label: String) -> Result<Self, LayoutError> {
-        if label.is_empty() {
+        if label.trim().is_empty() {
             return Err(LayoutError::LabelEmpty);
         } else if label.chars().next().is_some_and(|c| c.is_ascii_digit()) {
             return Err(LayoutError::LabelStartsWithNumber(label.to_string()));
-        } else if !label.is_ascii() {
+        } else if !label.chars().any(|l| l.is_ascii_alphabetic()) {
             return Err(LayoutError::LabelNonAscii(label.to_string()));
         }
         Ok(Label(label))
