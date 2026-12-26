@@ -26,7 +26,8 @@ pub struct AddPartitionDialogModel {
     pub partition_disko: Option<PartitionDef>,
     pub mountpoint_list: Vec<String>,
     pub is_label_name_valid: bool,
-    pub label_name: String,
+    pub label_name: Option<Label>,
+    pub label_error: String,
 
     // for slider
     pub max_size: Size,
@@ -264,9 +265,9 @@ impl Component for AddPartitionDialogModel {
                                     },
                                     gtk::Label {
                                         #[watch]
-                                        set_visible: !model.is_label_name_valid && !name_entry.text().is_empty(),
+                                        set_visible: !model.is_label_name_valid,
                                         #[watch]
-                                        set_label: &gettext("Dublicated label"),
+                                        set_label: &model.label_error,
                                         add_css_class: "error",
                                         set_halign: gtk::Align::Start,
                                         set_margin_top: 11,
@@ -310,7 +311,8 @@ impl Component for AddPartitionDialogModel {
             linux_fs_ui: LinuxFsUI::Ext4,
             mountpoint_list: vec![],
             is_label_name_valid: false,
-            label_name: String::new(),
+            label_name: None,
+            label_error: String::new(),
 
             max_size: Size {
                 unit: SizeUnit::MiB,
@@ -353,6 +355,41 @@ impl Component for AddPartitionDialogModel {
                 self.refresh_mountpoint_list();
             }
             AddPartitionDialogInput::DeSelectLinuxFs => {}
+            AddPartitionDialogInput::SetVolumeLabelName(label) => {
+                let dublicate_label =
+                    Self::get_unique_label(self.disk_layout.partitions().iter()).is_err();
+                if dublicate_label {
+                    self.label_error = gettext("Partition label already in use");
+                    self.is_label_name_valid = !dublicate_label;
+                    return;
+                }
+
+                self.is_label_name_valid = match Label::try_from(label) {
+                    Ok(l) => {
+                        self.label_name = Some(l);
+                        true
+                    }
+                    Err(LayoutError::LabelEmpty) => {
+                        self.label_error = gettext("Partition label must not be empty");
+                        false
+                    }
+                    Err(LayoutError::LabelNonAscii(l)) => {
+                        self.label_error =
+                            gettext("Partition label must not include non ascii character")
+                                .replace("%d", &l.to_string());
+                        false
+                    }
+                    Err(LayoutError::LabelStartsWithNumber(l)) => {
+                        self.label_error = gettext("Partition label must not start with number")
+                            .replace("%d", &l.to_string());
+                        false
+                    }
+                    Err(_) => {
+                        self.label_error = gettext("Label required");
+                        false
+                    }
+                };
+            }
             AddPartitionDialogInput::MountpointSelect(id) => {
                 debug!("added mountpoint: {:?}", id);
                 self.mountpoint_list.push(id);
@@ -377,7 +414,7 @@ impl Component for AddPartitionDialogModel {
                 match self.linux_fs_ui {
                     Ext4 | Xfs | F2fs | Bcachefs | Exfat | Ntfs => {
                         self.partition_disko = PartitionDef {
-                            label: Some(self.label_name.clone()),
+                            label: Some(self.label_name.clone().unwrap()),
                             size,
                             type_code: None,
                             content: Some(Content::Filesystem(Fs::linux(
@@ -389,7 +426,7 @@ impl Component for AddPartitionDialogModel {
                     }
                     LinuxFsUI::Vfat => {
                         self.partition_disko = PartitionDef {
-                            label: Some(self.label_name.clone()),
+                            label: Some(self.label_name.clone().unwrap()),
                             size,
                             type_code: None,
                             content: Some(Content::Filesystem(Fs::efi(
@@ -412,7 +449,7 @@ impl Component for AddPartitionDialogModel {
                         }
 
                         self.partition_disko = PartitionDef {
-                            label: Some(self.label_name.clone()),
+                            label: Some(self.label_name.clone().unwrap()),
                             size,
                             type_code: None,
                             content: Some(Content::Btrfs(BtrfsContent {
@@ -426,7 +463,7 @@ impl Component for AddPartitionDialogModel {
                     }
                     LinuxFsUI::Swap => {
                         self.partition_disko = PartitionDef {
-                            label: Some(self.label_name.clone()),
+                            label: Some(self.label_name.clone().unwrap()),
                             size,
                             type_code: None,
                             content: Some(Content::Swap(SwapContent {
@@ -448,13 +485,6 @@ impl Component for AddPartitionDialogModel {
                     .retain(|m| !self.mountpoint_list.contains(m));
 
                 debug!("outputing of AddPartitionDialogOutput::Apply");
-            }
-            AddPartitionDialogInput::SetVolumeLabelName(label) => {
-                let used_labels = Self::get_unique_label(self.disk_layout.partitions().iter())
-                    .unwrap_or_default();
-
-                self.is_label_name_valid = !label.is_empty() && !used_labels.contains(label);
-                self.label_name = label;
             }
             AddPartitionDialogInput::ChangeSizeUnit(unit) => {
                 let size_in_mib = self.current_size.to_mib();
@@ -508,18 +538,18 @@ impl AddPartitionDialogModel {
     // TODO. Check all disks not one disk.
     fn get_unique_label<'a>(
         partitions: impl Iterator<Item = &'a PartitionDef>,
-    ) -> Result<HashSet<&'a Label>, LayoutError> {
+    ) -> Result<(), LayoutError> {
         let mut labels: HashSet<Label> = HashSet::new();
 
         for p in partitions {
             if let Some(label) = p.label.clone() {
                 labels
-                    .insert(label)
+                    .insert(label.clone())
                     .then_some(())
-                    .ok_or_else(|| LayoutError::DuplicateLabel(label.into()))?
+                    .ok_or_else(|| LayoutError::DuplicateLabel(label))?
             }
         }
 
-        Ok(labels)
+        Ok(())
     }
 }

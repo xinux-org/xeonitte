@@ -1,5 +1,6 @@
 use crate::is_disk_busy;
 use crate::modules::disk;
+use crate::modules::disk::layout::Label;
 use crate::ui::list::list_model::ListItemMsgGeneric;
 use crate::ui::partitions::advanced::add_partition_dialog::{
     AddPartitionDialogInit, AddPartitionDialogOutput,
@@ -42,7 +43,7 @@ pub enum AdvancedDiskGroupMsg {
     NoOperation,
     MountpointSelect(String),
     MountpointDeSelect(String),
-    DeletePartition(String),
+    DeletePartition(Label),
     AddPartition(PartitionDef),
 }
 
@@ -246,8 +247,8 @@ impl FactoryComponent for AdvancedDiskGroup {
                         partition
                             .partition_disko
                             .label
-                            .as_deref()
-                            .map(|l| l == label)
+                            .as_ref()
+                            .map(|l| l == &label)
                             .unwrap_or_default()
                     })
                     .unwrap();
@@ -267,7 +268,7 @@ impl FactoryComponent for AdvancedDiskGroup {
                 MOUNTPOINT_LIST.write().append(&mut mountpoints);
 
                 self.partitions.guard().remove(index);
-                self.disk_layout = self.disk_layout.remove_partition(&label).unwrap();
+                self.disk_layout = self.disk_layout.remove_partition(label).unwrap();
 
                 sender.output(AdvancedDiskGroupOut::DeleteDisk(self.disk_layout.clone()));
             }

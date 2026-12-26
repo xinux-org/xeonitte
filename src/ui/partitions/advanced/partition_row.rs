@@ -1,4 +1,7 @@
-use crate::{modules::disk::PartitionDef, ui::partitions::advanced::to_disko_str_ui};
+use crate::{
+    modules::disk::{PartitionDef, layout::Label},
+    ui::partitions::advanced::to_disko_str_ui,
+};
 use gettextrs::gettext;
 use relm4::{
     actions::{RelmAction, RelmActionGroup},
@@ -24,7 +27,7 @@ pub enum PartitionRowMsg {
 
 #[derive(Debug)]
 pub enum PartitionOut {
-    Delete(String),
+    Delete(Label),
 }
 
 #[relm4::factory(pub)]
@@ -49,7 +52,7 @@ impl FactoryComponent for Partition {
         #[root]
         &adw::ExpanderRow {
             set_title: &to_disko_str_ui(self.partition_disko.size.to_disko_str()) ,
-            set_subtitle: &self.partition_disko.label.clone().unwrap(),
+            set_subtitle: &self.partition_disko.label.clone().unwrap().to_string(),
             #[name = "block_menu_id"]
             add_suffix = &gtk::MenuButton {
                 set_icon_name: "view-more-symbolic",
@@ -60,7 +63,7 @@ impl FactoryComponent for Partition {
             add_row = &adw::ActionRow {
                 set_title: "Mountpoint",
                 #[watch]
-                set_subtitle: &self.partition_disko.label.clone().unwrap(),
+                set_subtitle: &self.partition_disko.label.clone().unwrap().to_string(),
                 set_subtitle_selectable: true,
             },
         }
