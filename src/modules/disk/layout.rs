@@ -766,4 +766,48 @@ mod tests {
         let free = layout.free_space::<GiB>().value * GB;
         assert_eq!(used + free, total);
     }
+
+    #[test]
+    fn label_starts_with_number() {
+        let label = Label::try_from("1abd");
+
+        assert!(matches!(
+            label,
+            Err(LayoutError::LabelStartsWithNumber(l)) if l == "1abd"
+        ));
+    }
+
+    #[test]
+    fn label_non_ascii() {
+        let label_1 = Label::try_from("şaxmat");
+        let label_2 = Label::try_from("saşka");
+        let label_3 = Label::try_from("++$$");
+        let label_4 = Label::try_from("a label");
+
+        assert!(matches!(
+            label_1,
+            Err(LayoutError::LabelNonAscii(l)) if l == "şaxmat"
+        ));
+        assert!(matches!(
+            label_2,
+            Err(LayoutError::LabelNonAscii(l)) if l == "saşka"
+        ));
+        assert!(matches!(
+            label_3,
+            Err(LayoutError::LabelNonAscii(l)) if l == "++$$"
+        ));
+        assert!(matches!(
+            label_4,
+            Err(LayoutError::LabelNonAscii(l)) if l == "a label"
+        ));
+    }
+
+    #[test]
+    fn label_empty() {
+        let label_1 = Label::try_from("");
+        let label_2 = Label::try_from("  ");
+
+        assert!(matches!(label_1, Err(LayoutError::LabelEmpty)));
+        assert!(matches!(label_2, Err(LayoutError::LabelEmpty)));
+    }
 }
