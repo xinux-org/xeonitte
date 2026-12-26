@@ -489,19 +489,23 @@ mod tests {
 
     #[test]
     fn add_after_fill_rejected() {
+        let label_root = Label::try_from("root").ok();
+        let label_extra = Label::try_from("extra").ok();
+
         let layout = DiskLayout::new("/dev/sda", 100 * GB);
-        let label = Label::try_from("root").ok();
 
         let layout = layout
             .add_partition(PartitionDef {
-                label: label.clone(),
+                label: label_root.clone(),
                 size: PartitionSize::remaining(),
                 type_code: None,
                 content: None,
             })
             .unwrap();
 
-        let err = layout.add_partition(simple_part(label, 1)).unwrap_err();
+        let err = layout
+            .add_partition(simple_part(label_extra, 1))
+            .unwrap_err();
         assert!(matches!(err, LayoutError::FillPartitionExists));
     }
 
@@ -519,12 +523,14 @@ mod tests {
 
     #[test]
     fn remove_fill_restores_space() {
-        let label = Label::try_from("root").ok();
+        let label_root = Label::try_from("root").ok();
+        let label_data = Label::try_from("data").ok();
+
         let layout = DiskLayout::new("/dev/sda", 100 * GB)
-            .add_partition(simple_part(label.clone(), 10))
+            .add_partition(simple_part(label_data, 10))
             .unwrap()
             .add_partition(PartitionDef {
-                label: label.clone(),
+                label: label_root.clone(),
                 size: PartitionSize::remaining(),
                 type_code: None,
                 content: None,
@@ -532,7 +538,7 @@ mod tests {
             .unwrap();
         assert_eq!(layout.free_space::<MiB>().value, 0);
 
-        let layout = layout.remove_partition(label.unwrap()).unwrap();
+        let layout = layout.remove_partition(label_root.unwrap()).unwrap();
         assert_eq!(layout.free_space::<GiB>().value, 90);
     }
 
