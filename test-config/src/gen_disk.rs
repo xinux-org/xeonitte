@@ -5,7 +5,7 @@ use std::path::Path;
 use xeonitte::modules::disk::{
     BtrfsContent, BtrfsSubvolume, Content, DiscardPolicy, DiskLayout, Fs, LUKS_PASSWORD_FILE,
     LinuxFs, LuksContent, PartitionDef, PartitionSize, Size, SwapContent, build_full_disk_layout,
-    layouts_to_nix_module,
+    layout::Label, layouts_to_nix_module,
 };
 
 const OUT_DIR: &str = "test-config/generated";
@@ -64,8 +64,9 @@ fn patch_password_file(nix: String) -> String {
 // shared partition helpers
 
 fn efi() -> PartitionDef {
+    let label = Label::try_from("ESP").ok();
     PartitionDef {
-        label: Some("ESP".into()),
+        label,
         size: PartitionSize::Gib(Size::new(2)),
         type_code: Some("EF00".into()),
         content: Some(Content::Filesystem(Fs::efi("/boot"))),
@@ -73,8 +74,9 @@ fn efi() -> PartitionDef {
 }
 
 fn root(fs: LinuxFs) -> PartitionDef {
+    let label = Label::try_from("root").ok();
     PartitionDef {
-        label: Some("root".into()),
+        label,
         size: PartitionSize::remaining(),
         type_code: None,
         content: Some(Content::Filesystem(Fs::linux(fs, "/"))),
@@ -82,8 +84,9 @@ fn root(fs: LinuxFs) -> PartitionDef {
 }
 
 fn swap(gib: u64) -> PartitionDef {
+    let label = Label::try_from("swap").ok();
     PartitionDef {
-        label: Some("swap".into()),
+        label,
         size: PartitionSize::Gib(Size::new(gib)),
         type_code: None,
         content: Some(Content::Swap(SwapContent {
@@ -94,8 +97,9 @@ fn swap(gib: u64) -> PartitionDef {
 }
 
 fn luks_root(fs: LinuxFs) -> PartitionDef {
+    let label = Label::try_from("luks").ok();
     PartitionDef {
-        label: Some("luks".into()),
+        label,
         size: PartitionSize::remaining(),
         type_code: None,
         content: Some(Content::Luks(
@@ -110,8 +114,9 @@ fn luks_root(fs: LinuxFs) -> PartitionDef {
 }
 
 fn luks_swap(gib: u64) -> PartitionDef {
+    let label = Label::try_from("cryptswap").ok();
     PartitionDef {
-        label: Some("cryptswap".into()),
+        label,
         size: PartitionSize::Gib(Size::new(gib)),
         type_code: None,
         content: Some(Content::Luks(
@@ -240,12 +245,13 @@ fn btrfs_subvols_content() -> Content {
 }
 
 fn btrfs_subvolumes() -> String {
+    let label = Label::try_from("btrfs").ok();
     DiskLayout::new(SDA, G500)
         .add_partition(efi())
         .and_then(|d| d.add_partition(swap(8)))
         .and_then(|d| {
             d.add_partition(PartitionDef {
-                label: Some("btrfs".into()),
+                label,
                 size: PartitionSize::remaining(),
                 type_code: None,
                 content: Some(btrfs_subvols_content()),
@@ -257,11 +263,12 @@ fn btrfs_subvolumes() -> String {
 }
 
 fn btrfs_no_subvols() -> String {
+    let label = Label::try_from("btrfs").ok();
     DiskLayout::new(SDA, G40)
         .add_partition(efi())
         .and_then(|d| {
             d.add_partition(PartitionDef {
-                label: Some("btrfs".into()),
+                label,
                 size: PartitionSize::remaining(),
                 type_code: None,
                 content: Some(Content::Btrfs(BtrfsContent {
@@ -278,11 +285,12 @@ fn btrfs_no_subvols() -> String {
 }
 
 fn luks_btrfs() -> String {
+    let label = Label::try_from("luks-btrfs").ok();
     DiskLayout::new(SDA, G500)
         .add_partition(efi())
         .and_then(|d| {
             d.add_partition(PartitionDef {
-                label: Some("luks-btrfs".into()),
+                label,
                 size: PartitionSize::remaining(),
                 type_code: None,
                 content: Some(Content::Luks(
@@ -303,11 +311,12 @@ fn luks_btrfs() -> String {
 // ── swap variants ─────
 
 fn swap_random_enc() -> String {
+    let label = Label::try_from("swap").ok();
     DiskLayout::new(SDA, G500)
         .add_partition(efi())
         .and_then(|d| {
             d.add_partition(PartitionDef {
-                label: Some("swap".into()),
+                label,
                 size: PartitionSize::Gib(Size::new(4)),
                 type_code: None,
                 content: Some(Content::Swap(SwapContent {
@@ -323,11 +332,12 @@ fn swap_random_enc() -> String {
 }
 
 fn swap_discard_once() -> String {
+    let label = Label::try_from("swap").ok();
     DiskLayout::new(SDA, G500)
         .add_partition(efi())
         .and_then(|d| {
             d.add_partition(PartitionDef {
-                label: Some("swap".into()),
+                label,
                 size: PartitionSize::Gib(Size::new(8)),
                 type_code: None,
                 content: Some(Content::Swap(SwapContent {
@@ -344,11 +354,12 @@ fn swap_discard_once() -> String {
 }
 
 fn swap_discard_pages() -> String {
+    let label = Label::try_from("swap").ok();
     DiskLayout::new(SDA, G500)
         .add_partition(efi())
         .and_then(|d| {
             d.add_partition(PartitionDef {
-                label: Some("swap".into()),
+                label,
                 size: PartitionSize::Gib(Size::new(8)),
                 type_code: None,
                 content: Some(Content::Swap(SwapContent {
@@ -364,11 +375,12 @@ fn swap_discard_pages() -> String {
 }
 
 fn swap_priority() -> String {
+    let label = Label::try_from("swap").ok();
     DiskLayout::new(SDA, G500)
         .add_partition(efi())
         .and_then(|d| {
             d.add_partition(PartitionDef {
-                label: Some("swap".into()),
+                label,
                 size: PartitionSize::Gib(Size::new(4)),
                 type_code: None,
                 content: Some(Content::Swap(SwapContent {
@@ -387,12 +399,15 @@ fn swap_priority() -> String {
 // multi-disk
 
 fn multi_disk_plain() -> String {
+    let label_root = Label::try_from("root").ok();
+    let label_home = Label::try_from("home").ok();
+
     let sda = DiskLayout::new(SDA, G500)
         .add_partition(efi())
         .and_then(|d| d.add_partition(swap(8)))
         .and_then(|d| {
             d.add_partition(PartitionDef {
-                label: Some("root".into()),
+                label: label_root,
                 size: PartitionSize::Gib(Size::new(80)),
                 type_code: None,
                 content: Some(Content::Filesystem(Fs::linux(LinuxFs::Ext4, "/"))),
@@ -402,7 +417,7 @@ fn multi_disk_plain() -> String {
 
     let sdb = DiskLayout::new(SDB, G500)
         .add_partition(PartitionDef {
-            label: Some("home".into()),
+            label: label_home,
             size: PartitionSize::remaining(),
             type_code: None,
             content: Some(Content::Filesystem(Fs::linux(LinuxFs::Ext4, "/home"))),
@@ -413,6 +428,7 @@ fn multi_disk_plain() -> String {
 }
 
 fn multi_disk_luks_root() -> String {
+    let label = Label::try_from("home").ok();
     let sda = DiskLayout::new(SDA, G500)
         .add_partition(efi())
         .and_then(|d| d.add_partition(luks_swap(8)))
@@ -421,7 +437,7 @@ fn multi_disk_luks_root() -> String {
 
     let sdb = DiskLayout::new(SDB, G500)
         .add_partition(PartitionDef {
-            label: Some("home".into()),
+            label,
             size: PartitionSize::remaining(),
             type_code: None,
             content: Some(Content::Filesystem(Fs::linux(LinuxFs::Xfs, "/home"))),
