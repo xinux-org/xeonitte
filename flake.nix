@@ -119,16 +119,6 @@
 
             inherit cargoVendorDir;
           };
-          NIX_LDFLAGS = "-L${(getLibFolder pkgs.libiconv)} -L${(getLibFolder pkgs.pkg-config)} -L${(getLibFolder pkgs.dbus.dev)}";
-          LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath (
-            with pkgs;
-            [
-              gcc
-              libiconv
-              llvmPackages.llvm
-              dbus.dev
-            ]
-          );
 
           cargoArtifacts = craneLib.buildDepsOnly commonArgs;
         in
@@ -201,6 +191,16 @@
               RUSTC_WRAPPER = "";
               RUSTFLAGS = "";
               "CARGO_TARGET_${pkgs.stdenv.hostPlatform.rust.cargoEnvVarTarget}_LINKER" = "cc";
+              NIX_LDFLAGS = "-L${(getLibFolder pkgs.libiconv)} -L${(getLibFolder pkgs.pkg-config)} -L${(getLibFolder pkgs.dbus.dev)}";
+              LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath (
+                with pkgs;
+                [
+                  gcc
+                  libiconv
+                  llvmPackages.llvm
+                  dbus.dev
+                ]
+              );
             };
           };
 
