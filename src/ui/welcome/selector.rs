@@ -233,10 +233,11 @@ impl SimpleComponent for Selector {
                 dbg!(&key);
                 self.list.iter().position(|(k, _)| key == *k).map(|index| {
                     self.rows.send(index, SelectorRowMsg::Select(true));
-                    sender.input(SelectorMsg::ScrollTo(index as u32));
+                    if self.search_text.is_empty() {
+                        sender.input(SelectorMsg::ScrollTo(index as u32));
+                    }
                 });
                 if !self.search_text.is_empty() {
-                    self.search_text = "".into();
                     self.selected = key.clone().into();
                 }
             }
