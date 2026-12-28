@@ -168,7 +168,8 @@ impl Component for KeyboardModel {
             .clone()
             .into_iter()
             .filter(|l| l.language != "custom")
-            .map(|l| (l.title, l.name))
+            .enumerate()
+            .map(|(index, l)| (l.title, format!("{index} {}", l.name)))
             .collect();
 
         let dialog = Dialog::builder()

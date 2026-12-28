@@ -2,7 +2,6 @@ use relm4::factory::{DynamicIndex, FactoryComponent, FactorySender, FactoryVecDe
 use relm4::{ComponentParts, ComponentSender, RelmWidgetExt, SimpleComponent};
 use relm4::{adw, adw::prelude::*, gtk};
 use std::convert::identity;
-use std::ops::Not;
 
 #[derive(Debug)]
 pub struct SelectorRow {
@@ -75,8 +74,12 @@ pub struct Selector {
     show_search: bool,
     rows: FactoryVecDeque<SelectorRow>,
     result_rows: FactoryVecDeque<SelectorRow>,
+    selected: Option<String>,
     pub list: Vec<(String, String)>,
     pub vadjustment: gtk::Adjustment,
+    center: f64,
+    item_height: f64,
+    gap: f64,
 }
 
 pub struct SelectorInit {
@@ -177,7 +180,7 @@ impl SimpleComponent for Selector {
         });
 
         // if there is default option available, then make it already chosen during init
-        if let Some(key) = init.default {
+        if let Some(key) = init.default.clone() {
             sender.input(SelectorMsg::Select(key.clone()));
             sender.output(SelectorRowOutput::Select(key));
         }
@@ -186,20 +189,40 @@ impl SimpleComponent for Selector {
             search_text: "".into(),
             show_search: init.show_search,
             search_placeholder: init.search_placeholder,
+            selected: init.default,
             rows,
             result_rows,
             list: init.list,
             vadjustment: gtk::Adjustment::new(0.0, 0.0, 0.0, 0.0, 0.0, 0.0),
+
+            center: 3.5,
+            gap: 1.0,
+            item_height: 48.0,
         };
+        // let height = widgets.scroll.child().unwrap().first_child().unwrap().first_child().unwrap().first_child().unwrap().preferred_size().0.height();
+        // dbg!(&height, widgets.scroll.height(), widgets.scroll.height_request());
+        // widgets.scroll.connect_notify(Some("height"), |w, _| {
+        //     dbg!(&w.height());
+        // });
 
         let rows_box = model.rows.widget();
         let result_rows_box = model.result_rows.widget();
 
         let widgets = view_output!();
 
-        let adj_upper: f64 = ((model.list.len() as u32) * 50).into();
+        // items.len() * (item_height + gap) - gap
+        // because box is [item, gap, item, gap, item]
+        let adj_upper =
+            ((model.list.len() as f64) * (model.item_height + model.gap) - model.gap).into();
         model.vadjustment.set_upper(adj_upper);
         widgets.scroll.set_vadjustment(Some(&model.vadjustment));
+
+        // dbg!(widgets.scroll.allocation());
+        //         widgets.scroll.connect_map(|w| {
+        //             dbg!(w.allocation());
+        //             dbg!(w.height());
+        //
+        //         });
 
         ComponentParts { model, widgets }
     }
@@ -212,14 +235,15 @@ impl SimpleComponent for Selector {
                     self.rows.send(index, SelectorRowMsg::Select(true));
                     sender.input(SelectorMsg::ScrollTo(index as u32));
                 });
+                if !self.search_text.is_empty() {
+                    self.search_text = "".into();
+                    self.selected = key.clone().into();
+                    // widgets.
+                }
             }
             SelectorMsg::ScrollTo(index) => {
-                // substract 4.5 because the box is able to show 8 rows at once
-                // so the item is placed at the center when scroll ends
-                let step = 4.5;
-                let coefficient = index as f64 / self.list.len() as f64;
                 self.vadjustment
-                    .set_value((index as f64 - (step + step * coefficient)) * 50.0);
+                    .set_value((index as f64 - self.center) * self.item_height);
             }
             SelectorMsg::Search(value) => {
                 if !value.is_empty() {
@@ -227,10 +251,10 @@ impl SimpleComponent for Selector {
                     let group = gtk::ToggleButton::new();
                     self.list
                         .iter()
-                        .filter(|(_k, v)| v.to_lowercase().starts_with(&value.to_lowercase()))
+                        .filter(|(_k, v)| v.to_lowercase().contains(&value.to_lowercase()))
                         .for_each(|(k, v)| {
                             self.result_rows.guard().push_back(SelectorRow {
-                                active: false,
+                                active: self.selected.clone().map(|s| s == *k).unwrap_or(false),
                                 group: group.clone(),
                                 key: k.into(),
                                 value: v.into(),
