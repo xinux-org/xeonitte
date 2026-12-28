@@ -1,6 +1,6 @@
 mod device;
 pub mod fs;
-pub mod generate;
+// pub mod generate;
 pub mod layout;
 pub mod ops;
 pub mod size;
@@ -9,7 +9,7 @@ pub use device::{Disk, Partition};
 pub use fs::{
     BtrfsContent, BtrfsSubvolume, Content, DiscardPolicy, Fs, LinuxFs, LuksContent, SwapContent,
 };
-pub use generate::build_full_disk_layout;
+// pub use generate::build_full_disk_layout;
 // pub use generate::{build_full_disk_layout, disko_from_schema};
 pub use layout::{
     DEFAULT_REQUIRED_MOUNTPOINTS, DiskLayout, LayoutError, PartitionDef, SizeOp,

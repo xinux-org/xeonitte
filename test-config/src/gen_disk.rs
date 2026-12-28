@@ -3,9 +3,9 @@ use std::fs;
 use std::path::Path;
 
 use disko::disk::{
-    BtrfsContent, BtrfsSubvolume, Content, DiscardPolicy, DiskLayout, Fs, LUKS_PASSWORD_FILE,
-    LinuxFs, LuksContent, PartitionDef, PartitionSize, Size, SwapContent, build_full_disk_layout,
-    layouts_to_nix_module,
+    BtrfsContent, BtrfsSubvolume, Content, DiscardPolicy, DiskLayout, Fs, GiB, LUKS_PASSWORD_FILE,
+    LayoutError, LinuxFs, LuksContent, PartitionDef, PartitionSize, Size as DiskSize, Size,
+    SwapContent, layouts_to_nix_module,
 };
 
 const SDA: &str = "/dev/disk/by-id/ata-Samsung_990_EVO_500GB_MAIN";
@@ -52,6 +52,87 @@ pub fn run(out_dir: &str) {
         "multi-disk-luks-root",
         patch_password_file(multi_disk_luks_root()),
     );
+}
+
+/// Build Xeonitte's canonical full-disk layout: BIOS-boot (1M) + ESP/vfat (2G, /boot)
+/// + optional swap + root/ext4 (remaining). Set `encrypted` to wrap swap and root in LUKS.
+pub fn build_full_disk_layout(
+    device: impl Into<String>,
+    total_bytes: u64,
+    swap: Option<DiskSize<GiB>>,
+    encrypted: bool,
+) -> Result<DiskLayout, LayoutError> {
+    let mut layout = DiskLayout::new(device, total_bytes)
+        .add_partition(boot_slot())?
+        .add_partition(esp_slot())?;
+    if let Some(size) = swap {
+        layout = layout.add_partition(swap_slot(size, encrypted))?;
+    }
+    let layout = layout.add_partition(root_slot(encrypted))?;
+    layout.validate()?;
+    Ok(layout)
+}
+
+fn boot_slot() -> PartitionDef {
+    PartitionDef {
+        label: Some("BOOT".into()),
+        size: PartitionSize::Mib(DiskSize::new(1)),
+        type_code: Some("EF02".into()),
+        content: None,
+    }
+}
+
+fn esp_slot() -> PartitionDef {
+    PartitionDef {
+        label: Some("ESP".into()),
+        size: PartitionSize::Gib(DiskSize::new(2)),
+        type_code: Some("EF00".into()),
+        content: Some(Content::Filesystem(Fs::efi("/boot"))),
+    }
+}
+
+fn swap_slot(size: DiskSize<GiB>, encrypted: bool) -> PartitionDef {
+    let swap = Content::Swap(SwapContent {
+        resume_device: true,
+        ..Default::default()
+    });
+    let (label, content) = if encrypted {
+        (
+            "SWAP",
+            Content::Luks(
+                LuksContent::new("cryptswap", Some(LUKS_PASSWORD_FILE.into()), swap)
+                    .allow_discards(),
+            ),
+        )
+    } else {
+        ("swap", swap)
+    };
+    PartitionDef {
+        label: Some(label.into()),
+        size: PartitionSize::Gib(size),
+        type_code: None,
+        content: Some(content),
+    }
+}
+
+fn root_slot(encrypted: bool) -> PartitionDef {
+    let root = Content::Filesystem(Fs::linux(LinuxFs::Ext4, "/"));
+    let (label, content) = if encrypted {
+        (
+            "luks",
+            Content::Luks(
+                LuksContent::new("crypted", Some(LUKS_PASSWORD_FILE.into()), root).allow_discards(),
+            ),
+        )
+    } else {
+        ("root", root)
+    };
+    PartitionDef {
+        label: Some(label.into()),
+        size: PartitionSize::remaining(),
+        type_code: None,
+        content: Some(content),
+    }
 }
 
 fn write(out_dir: &str, name: &str, nix: String) {
