@@ -1,5 +1,5 @@
 use relm4::factory::{DynamicIndex, FactoryComponent, FactorySender, FactoryVecDeque};
-use relm4::{ComponentParts, ComponentSender, RelmWidgetExt, SimpleComponent};
+use relm4::{ComponentParts, ComponentSender, RelmIterChildrenExt, RelmWidgetExt, SimpleComponent};
 use relm4::{adw, adw::prelude::*, gtk};
 use std::convert::identity;
 
@@ -185,7 +185,7 @@ impl SimpleComponent for Selector {
             sender.output(SelectorRowOutput::Select(key));
         }
 
-        let model = Selector {
+        let mut model = Selector {
             search_text: "".into(),
             show_search: init.show_search,
             search_placeholder: init.search_placeholder,
@@ -194,35 +194,47 @@ impl SimpleComponent for Selector {
             result_rows,
             list: init.list,
             vadjustment: gtk::Adjustment::new(0.0, 0.0, 0.0, 0.0, 0.0, 0.0),
-
             center: 3.5,
             gap: 1.0,
             item_height: 48.0,
         };
-        // let height = widgets.scroll.child().unwrap().first_child().unwrap().first_child().unwrap().first_child().unwrap().preferred_size().0.height();
-        // dbg!(&height, widgets.scroll.height(), widgets.scroll.height_request());
-        // widgets.scroll.connect_notify(Some("height"), |w, _| {
-        //     dbg!(&w.height());
-        // });
 
         let rows_box = model.rows.widget();
         let result_rows_box = model.result_rows.widget();
 
         let widgets = view_output!();
 
+        let item_height = widgets
+            .scroll
+            .child()
+            .and_then(|w| w.dynamic_cast::<gtk::Viewport>().ok())
+            .and_then(|w| w.child())
+            .and_then(|w| w.dynamic_cast::<gtk::Box>().ok())
+            .and_then(|w| w.first_child())
+            .and_then(|w| w.dynamic_cast::<gtk::Box>().ok())
+            .and_then(|w| w.first_child())
+            .map(|w| w.preferred_size().0.height() as f64)
+            .unwrap_or(48.0);
+
+        let gap: f64 = widgets
+            .scroll
+            .child()
+            .and_then(|w| w.dynamic_cast::<gtk::Viewport>().ok())
+            .and_then(|w| w.child())
+            .and_then(|w| w.dynamic_cast::<gtk::Box>().ok())
+            .and_then(|w| w.first_child())
+            .and_then(|w| w.dynamic_cast::<gtk::Box>().ok())
+            .map(|w| w.spacing() as f64)
+            .unwrap_or(48.0);
+
+        model.item_height = item_height;
+        model.gap = gap;
+
         // items.len() * (item_height + gap) - gap
         // because box is [item, gap, item, gap, item]
-        let adj_upper =
-            ((model.list.len() as f64) * (model.item_height + model.gap) - model.gap).into();
+        let adj_upper = (model.list.len() as f64) * (model.item_height + model.gap) - model.gap;
         model.vadjustment.set_upper(adj_upper);
         widgets.scroll.set_vadjustment(Some(&model.vadjustment));
-
-        // dbg!(widgets.scroll.allocation());
-        //         widgets.scroll.connect_map(|w| {
-        //             dbg!(w.allocation());
-        //             dbg!(w.height());
-        //
-        //         });
 
         ComponentParts { model, widgets }
     }
@@ -238,12 +250,11 @@ impl SimpleComponent for Selector {
                 if !self.search_text.is_empty() {
                     self.search_text = "".into();
                     self.selected = key.clone().into();
-                    // widgets.
                 }
             }
             SelectorMsg::ScrollTo(index) => {
                 self.vadjustment
-                    .set_value((index as f64 - self.center) * self.item_height);
+                    .set_value((index as f64 - self.center) * (self.item_height + self.gap));
             }
             SelectorMsg::Search(value) => {
                 if !value.is_empty() {
