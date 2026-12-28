@@ -24,9 +24,11 @@
         makeTest = import "${nixpkgs}/nixos/tests/make-test-python.nix";
       };
 
+      manifest = (pkgs.lib.importTOML ../Cargo.toml).workspace.package;
+
       testConfig = pkgs.rustPlatform.buildRustPackage {
         name = "test-config";
-        version = "0.1.0";
+        version = manifest.version;
 
         src = ../.;
         buildAndTestSubdir = "test-config";
