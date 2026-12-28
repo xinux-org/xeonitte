@@ -39,13 +39,9 @@ stdenv.mkDerivation {
 
   src = [ ../. ];
 
-  cargoDeps = rustPlatform.fetchCargoVendor {
-    src = ../.;
-
-    cargoLock = {
-      lockFile = ../Cargo.lock;
-      allowBuiltinFetchGit = true;
-    };
+  cargoDeps = rustPlatform.importCargoLock {
+    lockFile = ../Cargo.lock;
+    allowBuiltinFetchGit = true;
   };
 
   nativeBuildInputs = [
