@@ -44,6 +44,8 @@
         let
           craneLib = crane.mkLib pkgs;
 
+          getLibFolder = pkg: "${pkg}/lib";
+
           baseArgs = {
             strictDeps = true;
             src = lib.cleanSourceWith {
@@ -90,12 +92,18 @@
           commonArgs = baseArgs // {
             nativeBuildInputs = with pkgs; [
               pkg-config
+
               rustPlatform.bindgenHook
             ];
 
             buildInputs = with pkgs; [
+              pkg-config
+
               gtk4
               glib
+              glibc
+              libc
+              glibmm_2_4
               clang
               cairo
               pango
@@ -158,6 +166,8 @@
               ];
 
               packages = with pkgs; [
+                config.treefmt.build.wrapper
+
                 nixd
                 just
                 clippy
@@ -178,6 +188,19 @@
 
               RUST_SRC_PATH = "${pkgs.rustPlatform.rustLibSrc}";
               PKG_CONFIG_PATH = "${pkgs.polkit.dev}/lib/pkgconfig";
+              RUSTC_WRAPPER = "";
+              RUSTFLAGS = "";
+              "CARGO_TARGET_${pkgs.stdenv.hostPlatform.rust.cargoEnvVarTarget}_LINKER" = "cc";
+              NIX_LDFLAGS = "-L${(getLibFolder pkgs.libiconv)} -L${(getLibFolder pkgs.pkg-config)} -L${(getLibFolder pkgs.dbus.dev)}";
+              LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath (
+                with pkgs;
+                [
+                  gcc
+                  libiconv
+                  llvmPackages.llvm
+                  dbus.dev
+                ]
+              );
             };
           };
 

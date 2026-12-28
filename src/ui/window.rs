@@ -1,5 +1,4 @@
 use crate::{
-    get_storage_size_for_disko,
     ui::{
         error::error_model::{ErrorModel, ErrorMsg},
         install::install_model::{INSTALL_BROKER, InstallModel, InstallMsg},
@@ -29,6 +28,11 @@ use crate::{
     },
 };
 use adw::prelude::*;
+use disko::{
+    // disk::{},
+    get_storage_size_for_disko,
+};
+
 use gettextrs::gettext;
 use log::{debug, error, info, trace, warn};
 use relm4::{gtk, *};

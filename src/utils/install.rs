@@ -1,12 +1,12 @@
 use super::parse::ConfigType;
 use super::report::ErrorPhase;
+use crate::ui::partitions::partition_model::PartitionSchema;
 use crate::utils::flow::Choice;
 use crate::utils::make_config::{MakeConfig, makeconfig};
 use crate::{
     config::{LIBEXECDIR, SYSCONFDIR, TMPDIR},
     ui::{
         install::install_model::{INSTALL_BROKER, InstallMsg},
-        partitions::partition_model::PartitionSchema,
         window::{AppMsg, UserConfig},
     },
     utils::disko::{Devices, LUKS_PASSWORD_FILE},

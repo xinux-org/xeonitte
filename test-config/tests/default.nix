@@ -1,4 +1,8 @@
-{ pkgs, diskoLib }:
+{
+  pkgs,
+  diskoLib,
+  generatedConfigs,
+}:
 let
   lib = pkgs.lib;
   disk = 512 * 1024;
@@ -13,7 +17,7 @@ let
     diskoLib.testLib.makeDiskoTest (
       {
         inherit pkgs name extraTestScript;
-        disko-config = ../generated/${name}.nix;
+        disko-config = import "${generatedConfigs}/${name}.nix";
       }
       // (lib.optionalAttrs withLuks {
         enableOCR = true;
