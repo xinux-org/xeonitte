@@ -1,5 +1,5 @@
 use relm4::factory::{DynamicIndex, FactoryComponent, FactorySender, FactoryVecDeque};
-use relm4::{ComponentParts, ComponentSender, RelmIterChildrenExt, RelmWidgetExt, SimpleComponent};
+use relm4::{ComponentParts, ComponentSender, SimpleComponent};
 use relm4::{adw, adw::prelude::*, gtk};
 use std::convert::identity;
 
@@ -130,7 +130,7 @@ impl SimpleComponent for Selector {
                         #[watch]
                         set_visible: model.search_text.is_empty(),
                         set_orientation: gtk::Orientation::Vertical,
-                        set_spacing: 1,
+                        set_spacing: model.gap as i32,
                         set_hexpand: true,
                         set_overflow: gtk::Overflow::Hidden,
                         add_css_class: "selector-box",
@@ -140,7 +140,7 @@ impl SimpleComponent for Selector {
                         #[watch]
                         set_visible: !model.search_text.is_empty(),
                         set_orientation: gtk::Orientation::Vertical,
-                        set_spacing: 1,
+                        set_spacing: model.gap as i32,
                         set_hexpand: true,
                         set_overflow: gtk::Overflow::Hidden,
                         add_css_class: "selector-box",
@@ -204,6 +204,7 @@ impl SimpleComponent for Selector {
 
         let widgets = view_output!();
 
+        // get rendered item height
         let item_height = widgets
             .scroll
             .child()
@@ -215,20 +216,7 @@ impl SimpleComponent for Selector {
             .and_then(|w| w.first_child())
             .map(|w| w.preferred_size().0.height() as f64)
             .unwrap_or(48.0);
-
-        let gap: f64 = widgets
-            .scroll
-            .child()
-            .and_then(|w| w.dynamic_cast::<gtk::Viewport>().ok())
-            .and_then(|w| w.child())
-            .and_then(|w| w.dynamic_cast::<gtk::Box>().ok())
-            .and_then(|w| w.first_child())
-            .and_then(|w| w.dynamic_cast::<gtk::Box>().ok())
-            .map(|w| w.spacing() as f64)
-            .unwrap_or(48.0);
-
         model.item_height = item_height;
-        model.gap = gap;
 
         // items.len() * (item_height + gap) - gap
         // because box is [item, gap, item, gap, item]
