@@ -8,12 +8,14 @@ on:
       - "disko/**"
       - "test-config/**"
       - "Cargo.lock"
+      - "Cargo.toml"
       - ".forgejo/workflows/disk-tests.yml"
   pull_request:
     paths:
       - "disko/**"
       - "test-config/**"
       - "Cargo.lock"
+      - "Cargo.toml"
       - ".forgejo/workflows/disk-tests.yml"
 
 jobs:
