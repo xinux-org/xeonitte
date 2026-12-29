@@ -1168,7 +1168,7 @@ dependencies = [
 
 [[package]]
 name = "disko"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "lsblk",
@@ -4917,7 +4917,7 @@ dependencies = [
 
 [[package]]
 name = "test-config"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "clap",
@@ -6019,7 +6019,7 @@ dependencies = [
 
 [[package]]
 name = "xeonitte"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "disko",
@@ -6051,7 +6051,7 @@ dependencies = [
 
 [[package]]
 name = "xeonitte-helper"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "clap",

@@ -147,7 +147,7 @@
                     --replace-fail '@SYSCONFDIR@' '"${placeholder "out"}/etc"' \
                     --replace-fail '@LIBEXECDIR@' '"${placeholder "out"}/libexec"' \
                     --replace-fail '@PROFILE@' '""' \
-                    --replace-fail '@VERSION@' '"0.1.0"'
+                    --replace-fail '@VERSION@' '"0.1.1"'
                 '';
               }
             );
