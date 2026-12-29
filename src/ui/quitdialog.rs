@@ -1,7 +1,8 @@
-use crate::{config::TMPDIR, modules::disk::unmount};
+use crate::config::TMPDIR;
 
 use super::window::AppMsg;
 use adw::prelude::*;
+use disko::disk::unmount;
 use gettextrs::gettext;
 use log::error;
 use relm4::*;

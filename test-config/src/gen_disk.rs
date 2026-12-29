@@ -2,13 +2,11 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
-use xeonitte::modules::disk::{
-    BtrfsContent, BtrfsSubvolume, Content, DiscardPolicy, DiskLayout, Fs, LUKS_PASSWORD_FILE,
-    LinuxFs, LuksContent, PartitionDef, PartitionSize, Size, SwapContent, build_full_disk_layout,
-    layout::Label, layouts_to_nix_module,
+use disko::disk::{
+    BtrfsContent, BtrfsSubvolume, Content, DiscardPolicy, DiskLayout, Fs, GiB, LUKS_PASSWORD_FILE,
+    LayoutError, LinuxFs, LuksContent, PartitionDef, PartitionSize, Size, Size as DiskSize,
+    SwapContent, layout::Label, layouts_to_nix_module,
 };
-
-const OUT_DIR: &str = "test-config/generated";
 
 const SDA: &str = "/dev/disk/by-id/ata-Samsung_990_EVO_500GB_MAIN";
 const SDB: &str = "/dev/disk/by-id/ata-WDC_WD10EZEX_1TB_DATA";
@@ -16,43 +14,137 @@ const SDB: &str = "/dev/disk/by-id/ata-WDC_WD10EZEX_1TB_DATA";
 const G500: u64 = 500 * 1024 * 1024 * 1024;
 const G40: u64 = 40 * 1024 * 1024 * 1024;
 
-pub fn run() {
-    fs::create_dir_all(OUT_DIR).expect("failed to create output directory");
+pub fn run(out_dir: &str) {
+    fs::create_dir_all(out_dir).expect("failed to create output directory");
 
     // canonical (unencrypted)
-    write("canonical-no-swap", canonical_no_swap());
-    write("canonical-with-swap", canonical_with_swap());
+    write(out_dir, "canonical-no-swap", canonical_no_swap());
+    write(out_dir, "canonical-with-swap", canonical_with_swap());
 
     // LUKS encrypted
-    write("luks-no-swap", patch_password_file(luks_no_swap()));
-    write("luks-with-swap", patch_password_file(luks_with_swap()));
+    write(out_dir, "luks-no-swap", patch_password_file(luks_no_swap()));
+    write(
+        out_dir,
+        "luks-with-swap",
+        patch_password_file(luks_with_swap()),
+    );
 
     // alternative root filesystems
-    write("xfs-root", xfs_root());
-    write("f2fs-root", f2fs_root());
-    write("bcachefs-root", bcachefs_root());
+    write(out_dir, "xfs-root", xfs_root());
+    write(out_dir, "f2fs-root", f2fs_root());
+    write(out_dir, "bcachefs-root", bcachefs_root());
 
     // btrfs
-    write("btrfs-subvolumes", btrfs_subvolumes());
-    write("btrfs-no-subvols", btrfs_no_subvols());
-    write("luks-btrfs", patch_password_file(luks_btrfs()));
+    write(out_dir, "btrfs-subvolumes", btrfs_subvolumes());
+    write(out_dir, "btrfs-no-subvols", btrfs_no_subvols());
+    write(out_dir, "luks-btrfs", patch_password_file(luks_btrfs()));
 
     // swap variants
-    write("swap-random-enc", swap_random_enc());
-    write("swap-discard-once", swap_discard_once());
-    write("swap-discard-pages", swap_discard_pages());
-    write("swap-priority", swap_priority());
+    write(out_dir, "swap-random-enc", swap_random_enc());
+    write(out_dir, "swap-discard-once", swap_discard_once());
+    write(out_dir, "swap-discard-pages", swap_discard_pages());
+    write(out_dir, "swap-priority", swap_priority());
 
     // multi-disk
-    write("multi-disk-plain", multi_disk_plain());
+    write(out_dir, "multi-disk-plain", multi_disk_plain());
     write(
+        out_dir,
         "multi-disk-luks-root",
         patch_password_file(multi_disk_luks_root()),
     );
 }
 
-fn write(name: &str, nix: String) {
-    let path = Path::new(OUT_DIR).join(format!("{name}.nix"));
+/// Build Xeonitte's canonical full-disk layout: BIOS-boot (1M) + ESP/vfat (2G, /boot)
+/// + optional swap + root/ext4 (remaining). Set `encrypted` to wrap swap and root in LUKS.
+pub fn build_full_disk_layout(
+    device: impl Into<String>,
+    total_bytes: u64,
+    swap: Option<DiskSize<GiB>>,
+    encrypted: bool,
+) -> Result<DiskLayout, LayoutError> {
+    let mut layout = DiskLayout::new(device, total_bytes)
+        .add_partition(boot_slot())?
+        .add_partition(esp_slot())?;
+    if let Some(size) = swap {
+        layout = layout.add_partition(swap_slot(size, encrypted))?;
+    }
+    let layout = layout.add_partition(root_slot(encrypted))?;
+    layout.validate()?;
+    Ok(layout)
+}
+
+fn boot_slot() -> PartitionDef {
+    let label = Label::try_from("BOOT").ok();
+    PartitionDef {
+        label,
+        size: PartitionSize::Mib(DiskSize::new(1)),
+        type_code: Some("EF02".into()),
+        content: None,
+    }
+}
+
+fn esp_slot() -> PartitionDef {
+    let label = Label::try_from("ESP").ok();
+    PartitionDef {
+        label,
+        size: PartitionSize::Gib(DiskSize::new(2)),
+        type_code: Some("EF00".into()),
+        content: Some(Content::Filesystem(Fs::efi("/boot"))),
+    }
+}
+
+fn swap_slot(size: DiskSize<GiB>, encrypted: bool) -> PartitionDef {
+    let label = Label::try_from("SWAP").ok();
+
+    let swap = Content::Swap(SwapContent {
+        resume_device: true,
+        ..Default::default()
+    });
+    let (label, content) = if encrypted {
+        (
+            label,
+            Content::Luks(
+                LuksContent::new("cryptswap", Some(LUKS_PASSWORD_FILE.into()), swap)
+                    .allow_discards(),
+            ),
+        )
+    } else {
+        (label, swap)
+    };
+    PartitionDef {
+        label,
+        size: PartitionSize::Gib(size),
+        type_code: None,
+        content: Some(content),
+    }
+}
+
+fn root_slot(encrypted: bool) -> PartitionDef {
+    let label_luks = Label::try_from("luks").ok();
+    let label_root = Label::try_from("root").ok();
+
+    let root = Content::Filesystem(Fs::linux(LinuxFs::Ext4, "/"));
+    let (label, content) = if encrypted {
+        (
+            label_luks,
+            Content::Luks(
+                LuksContent::new("crypted", Some(LUKS_PASSWORD_FILE.into()), root).allow_discards(),
+            ),
+        )
+    } else {
+        (label_root, root)
+    };
+
+    PartitionDef {
+        label,
+        size: PartitionSize::remaining(),
+        type_code: None,
+        content: Some(content),
+    }
+}
+
+fn write(out_dir: &str, name: &str, nix: String) {
+    let path = Path::new(out_dir).join(format!("{name}.nix"));
     fs::write(&path, &nix).unwrap_or_else(|e| println!("failed to write {name}.nix: {e}"));
     println!("wrote {}", path.display());
 }

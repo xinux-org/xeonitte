@@ -1,7 +1,5 @@
-use crate::{
-    modules::disk::{PartitionDef, layout::Label},
-    ui::partitions::advanced::to_disko_str_ui,
-};
+use crate::ui::partitions::advanced::to_disko_str_ui;
+use disko::disk::{PartitionDef, layout::Label};
 use gettextrs::gettext;
 use relm4::{
     actions::{RelmAction, RelmActionGroup},

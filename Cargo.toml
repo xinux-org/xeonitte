@@ -1,19 +1,64 @@
 [package]
 name = "xeonitte"
-version = "0.1.0"
-edition = "2024"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
 default-run = "xeonitte"
+
+[dependencies]
+# GNOME
+relm4.workspace = true
+# relm4-components.workspace = true
+libgweather.workspace = true
+vte.workspace = true
+gnome-desktop.workspace = true
+
+tokio.workspace = true
+serde_json.workspace = true
+serde.workspace = true
+simplelog.workspace = true
+anyhow.workspace = true
+thiserror.workspace = true
+size.workspace = true
+distinst-disks.workspace = true
+reqwest.workspace = true
+gettext-rs.workspace = true
+regex.workspace = true
+log.workspace = true
+
+report.workspace = true
+utils.workspace = true
+garde.workspace = true
+relm4-icons.workspace = true
+struct-patch.workspace = true
+lsblk.workspace = true
+
+disko.workspace = true
+
+[build-dependencies]
+relm4-icons-build = "0.11.0"
+
+[lints.rust]
+unused_must_use = "allow"
+
+[workspace]
+members = [".", "test-config", "disko"]
+default-members = ["."]
+
+[workspace.package]
+version = "0.1.1"
+edition = "2024"
 authors = [
   "Sokhibjon Orzikulov <sakhib@orzklv.uz>",
   "Victor Fuentes <vlinkz@snowflakeos.org>",
 ]
 
-[dependencies]
+[workspace.dependencies]
 # GNOME
-relm4 = { version = "0.11.0", features = ["libadwaita", "macros", "gnome_50" ] }
+relm4 = { version = "0.11.0", features = ["libadwaita", "macros", "gnome_50"] }
 # relm4-components = { package = "relm4-components", version = "0.11.0" }
 libgweather = "4.8.0"
-vte = { package = "vte4", version = "0.10"}
+vte = { package = "vte4", version = "0.10" }
 gnome-desktop = { package = "gnome-desktop-xinux", version = "0.22" }
 
 tokio = { version = "1.54.1", features = ["full"] }
@@ -24,7 +69,7 @@ anyhow = "1.0.102"
 thiserror = "2.0.18"
 size = "0.5.0"
 distinst-disks = { git = "https://git.oss.uzinfocom.uz/xinux/distinst" }
-reqwest = { version = "0.13.5", features = ["blocking", "multipart","stream"] }
+reqwest = { version = "0.13.5", features = ["blocking", "multipart", "stream"] }
 gettext-rs = { version = "0.7.7", features = ["gettext-system"] }
 regex = "1.12.3"
 log = "0.4.30"
@@ -36,12 +81,8 @@ relm4-icons = "0.11.0"
 struct-patch = "0.12.7"
 lsblk = "0.6.1"
 
-[build-dependencies]
-relm4-icons-build = "0.11.0"
+# shared by xeonitte-helper / test-config
+clap = { version = "4.6.10", features = ["derive"] }
+libparted = "0.1.5"
 
-[workspace]
-members = [".", "test-config"]
-default-members = [".", "test-config"]
-
-[lints.rust]
-unused_must_use = "allow"
+disko = { path = "./disko" }

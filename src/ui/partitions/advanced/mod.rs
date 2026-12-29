@@ -1,9 +1,7 @@
+use disko::disk::LinuxFs;
 use relm4::gtk;
 
-use crate::{
-    modules::disk::LinuxFs,
-    ui::list::list_model::{ListItemGeneric, WithIdAndTitle},
-};
+use crate::ui::list::list_model::{ListItemGeneric, WithIdAndTitle};
 
 pub mod add_partition_dialog;
 pub mod disk_group;

@@ -1,10 +1,10 @@
 use anyhow::{Context, Result};
+use disko::disk::write_file;
 use log::debug;
 use std::{collections::HashMap, fs, process::Command};
 
 use crate::{
     config::{SYSCONFDIR, TMPDIR},
-    modules::disk::write_file,
     ui::window::UserConfig,
     utils::flow::Choice,
 };

@@ -1,13 +1,16 @@
-use super::fs::{Content, Fs, LinuxFs, LuksContent, SwapContent};
-use super::layout::{DiskLayout, LayoutError, PartitionDef, layouts_to_nix_module};
-use super::ops::LUKS_PASSWORD_FILE;
-use super::size::{GiB, PartitionSize, Size as DiskSize};
-use crate::modules::disk::layout::Label;
-use crate::modules::nix::NixModule;
-use crate::{
+use std::collections::BTreeMap;
+
+use disko::disk::Size as DiskSize;
+use disko::{
+    disk::{
+        Content, DiskLayout, Fs, GiB, LUKS_PASSWORD_FILE, LayoutError, LinuxFs, LuksContent,
+        PartitionDef, PartitionSize, Size, SwapContent, layout::Label,
+    },
     get_memory_size, get_storage_size,
-    ui::partitions::partition_page::{CustomPartition, FullDiskOptions, PartitionSchema},
+    nix::{NixExpr, NixModule, ToNix},
 };
+
+use crate::ui::partitions::partition_page::{CustomPartition, FullDiskOptions, PartitionSchema};
 
 /// Convert a `PartitionSchema` (UI selection) into a `NixModule` ready to render.
 pub fn disko_from_schema(schema: &PartitionSchema) -> NixModule {
@@ -17,12 +20,19 @@ pub fn disko_from_schema(schema: &PartitionSchema) -> NixModule {
     }
 }
 
+fn disko_from_full_disk(opts: &FullDiskOptions) -> NixModule {
+    let swap = compute_swap(&opts.disk_name);
+    build_full_disk_layout(&opts.disk_id, opts.disk_size, swap, opts.encryption)
+        .unwrap_or_else(|_| DiskLayout::new(&opts.disk_id, opts.disk_size))
+        .to_nix_module()
+}
+
 /// Build Xeonitte's canonical full-disk layout: BIOS-boot (1M) + ESP/vfat (2G, /boot)
 /// + optional swap + root/ext4 (remaining). Set `encrypted` to wrap swap and root in LUKS.
 pub fn build_full_disk_layout(
     device: impl Into<String>,
     total_bytes: u64,
-    swap: Option<DiskSize<GiB>>,
+    swap: Option<Size<GiB>>,
     encrypted: bool,
 ) -> Result<DiskLayout, LayoutError> {
     let mut layout = DiskLayout::new(device, total_bytes)
@@ -104,14 +114,7 @@ fn root_slot(encrypted: bool) -> PartitionDef {
     }
 }
 
-fn disko_from_full_disk(opts: &FullDiskOptions) -> NixModule {
-    let swap = compute_swap(&opts.disk_name);
-    build_full_disk_layout(&opts.disk_id, opts.disk_size, swap, opts.encryption)
-        .unwrap_or_else(|_| DiskLayout::new(&opts.disk_id, opts.disk_size))
-        .to_nix_module()
-}
-
-fn compute_swap(device: &str) -> Option<DiskSize<GiB>> {
+fn compute_swap(device: &str) -> Option<Size<GiB>> {
     let storage_mb = get_storage_size(device, 512)?;
     let memory_kib = get_memory_size()?;
 
@@ -122,58 +125,39 @@ fn compute_swap(device: &str) -> Option<DiskSize<GiB>> {
         _ => return None,
     };
 
-    Some(DiskSize::new(swap_gib))
+    Some(Size::new(swap_gib))
 }
 
-// fn disko_from_custom(opts: &CustomOptions) -> NixModule {
-//     let any_encrypted = opts.partitions.values().any(|p| p.encrypt);
-//
-//     // Group partitions by parent disk device path.
-//     let mut by_disk: BTreeMap<String, Vec<(String, &CustomPartition)>> = BTreeMap::new();
-//     for (name, part) in &opts.partitions {
-//         by_disk
-//             .entry(part.device.clone())
-//             .or_default()
-//             .push((name.clone(), part));
-//     }
-//
-//     let layouts: Vec<DiskLayout> = by_disk
-//         .into_iter()
-//         .map(|(device, parts)| {
-//             let partitions: Vec<PartitionDef> = parts
-//                 .into_iter()
-//                 .filter_map(|(name, part)| {
-//                     let part_key = name.rsplit('/').next().unwrap_or(&name).to_string();
-//                     let content = content_from_custom(part, &part_key, any_encrypted)?;
-//
-//                     let size = if part.is_full {
-//                         PartitionSize::remaining()
-//                     } else {
-//                         PartitionSize::Exact {
-//                             bytes: part.size,
-//                             display: get_storage_size_for_disko(Size::from_bytes(part.size)),
-//                         }
-//                     };
-//
-//                     Some(PartitionDef {
-//                         label: Some(part_key),
-//                         size,
-//                         type_code: type_code_for(part),
-//                         content: Some(content),
-//                     })
-//                 })
-//                 .collect();
-//
-//             partitions
-//                 .into_iter()
-//                 .fold(DiskLayout::new(device, opts.disk_size), |layout, def| {
-//                     layout.add_partition(def).unwrap_or(layout)
-//                 })
-//         })
-//         .collect();
-//
-//     layouts_to_nix_module(&layouts)
-// }
+// Merge multiple layouts (one per physical disk) into a single `NixModule`.
+// Used by the advanced/custom partition path.
+pub fn layouts_to_nix_module(layouts: &[DiskLayout]) -> NixModule {
+    let disks: BTreeMap<String, NixExpr> = layouts
+        .iter()
+        .map(|l| {
+            let name = l.device.rsplit('/').next().unwrap_or("main").to_string();
+            let partitions: BTreeMap<String, NixExpr> = l
+                .partitions()
+                .iter()
+                .map(|p| (p.label.clone().unwrap().to_string(), p.to_nix()))
+                .collect();
+            let gpt = NixExpr::Attrs(BTreeMap::from([
+                ("type".into(), "gpt".into()),
+                ("partitions".into(), NixExpr::Attrs(partitions)),
+            ]));
+            let disk = NixExpr::Attrs(BTreeMap::from([
+                ("type".into(), "disk".into()),
+                ("device".into(), NixExpr::Str(l.device.clone())),
+                ("content".into(), gpt),
+            ]));
+            (name, disk)
+        })
+        .collect();
+
+    let devices = NixExpr::Attrs(BTreeMap::from([("disk".into(), NixExpr::Attrs(disks))]));
+
+    let module = NixModule::new().set("disko.devices", devices);
+    module
+}
 
 fn type_code_for(part: &CustomPartition) -> Option<String> {
     match part.mountpoint.as_deref() {

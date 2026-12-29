@@ -1,5 +1,4 @@
 use crate::{
-    modules::{disk::disko_from_schema, nix::NixModule},
     ui::{
         error::error_model::{ErrorModel, ErrorMsg},
         install::install_model::{INSTALL_BROKER, InstallModel, InstallMsg},
@@ -17,12 +16,14 @@ use crate::{
     },
     utils::{
         flow::{BRANDING, Choice, DISTRO_NAME, Flow, INTERNET_CHECK_URL, Step},
+        generate::disko_from_schema,
         install::{InstallAsyncModel, InstallAsyncMsg},
         language::{get_country, get_lang},
         report::ErrorPhase,
     },
 };
 use adw::prelude::*;
+use disko::nix::NixModule;
 use gettextrs::gettext;
 use log::{debug, error, info, trace};
 use relm4::{gtk, *};

@@ -1,3 +1,13 @@
+use clap::Parser;
+
+#[derive(Parser, Debug)]
+#[command(version, about, long_about = None)]
+struct Args {
+    out_dir: String,
+}
+
 fn main() {
-    test_config::gen_disk::run();
+    let args = Args::parse();
+
+    test_config::gen_disk::run(&args.out_dir);
 }

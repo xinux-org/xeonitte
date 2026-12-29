@@ -1,5 +1,9 @@
 use std::convert::identity;
 
+use disko::{
+    disk::{Disk, DiskLayout, LayoutError, validate_layouts},
+    get_disk_brand_name,
+};
 use gettextrs::gettext;
 use log::{debug, trace};
 use relm4::{MessageBroker, SharedState, adw::prelude::*, prelude::*};
@@ -7,8 +11,6 @@ use serde::Serialize;
 use size::Size;
 
 use crate::{
-    get_disk_brand_name,
-    modules::disk::{Disk, DiskLayout, LayoutError, validate_layouts},
     ui::{
         partitions::{
             advanced::{

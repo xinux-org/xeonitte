@@ -1,5 +1,6 @@
 pub mod branding;
 pub mod flow;
+pub mod generate;
 pub mod i18n;
 pub mod install;
 pub mod language;
