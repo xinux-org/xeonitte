@@ -1,17 +1,17 @@
 use super::parse::ConfigType;
 use super::report::ErrorPhase;
-use crate::modules::nix::NixModule;
+use crate::ui::partitions::partition_page::PartitionSchema;
 use crate::utils::flow::Choice;
 use crate::utils::make_config::{MakeConfig, makeconfig};
 use crate::{
     config::{SYSCONFDIR, TMPDIR},
     ui::{
         install::install_model::{INSTALL_BROKER, InstallMsg},
-        partitions::partition_page::PartitionSchema,
         window::{AppMsg, UserConfig},
     },
 };
 use anyhow::{Context, Result};
+use disko::nix::NixModule;
 use log::{error, info};
 use relm4::*;
 use std::{

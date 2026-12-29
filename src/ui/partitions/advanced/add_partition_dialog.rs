@@ -6,13 +6,13 @@ use relm4::adw::{self, prelude::*};
 use relm4::factory::FactoryVecDeque;
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
 
-use crate::modules::disk::{
-    self, BtrfsContent, BtrfsSubvolume, Content, DiskLayout, Fs, LayoutError, PartitionDef,
-    PartitionSize, SwapContent,
-};
 use crate::ui::list::list_model::{ListItem, ListItemGeneric};
 use crate::ui::partitions::advanced::{LinuxFsUI, Size, SizeUnit};
 use crate::ui::partitions::partition_page::MOUNTPOINT_LIST;
+use disko::disk::{
+    self, BtrfsContent, BtrfsSubvolume, Content, DiskLayout, Fs, LayoutError, PartitionDef,
+    PartitionSize, SwapContent,
+};
 
 #[derive(Debug)]
 pub struct AddPartitionDialogModel {

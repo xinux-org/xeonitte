@@ -4,7 +4,7 @@ use super::{
     fs::Content,
     size::{PartitionSize, Size, SizeUnit},
 };
-use crate::modules::nix::{NixExpr, NixModule, ToNix};
+use crate::nix::{NixExpr, NixModule, ToNix};
 
 // ── Error ─────────────────────────────────────────────────────────────────────
 
@@ -213,14 +213,7 @@ impl DiskLayout {
     // ── Nix generation ───────────────────────────────────────────────────────
 
     pub fn to_nix_module(&self) -> NixModule {
-        let has_luks = self
-            .partitions
-            .iter()
-            .any(|p| p.content.as_ref().is_some_and(Content::has_luks));
-
-        let mut module = NixModule::new().set("disko.devices", self.to_nix());
-
-        module
+        NixModule::new().set("disko.devices", self.to_nix())
     }
 
     fn to_nix(&self) -> NixExpr {
@@ -329,11 +322,6 @@ fn into_result(missing: Vec<String>) -> Result<(), LayoutError> {
 // Merge multiple layouts (one per physical disk) into a single `NixModule`.
 // Used by the advanced/custom partition path.
 pub fn layouts_to_nix_module(layouts: &[DiskLayout]) -> NixModule {
-    let has_luks = layouts
-        .iter()
-        .flat_map(|l| l.partitions())
-        .any(|p| p.content.as_ref().is_some_and(Content::has_luks));
-
     let disks: BTreeMap<String, NixExpr> = layouts
         .iter()
         .map(|l| {
@@ -358,8 +346,7 @@ pub fn layouts_to_nix_module(layouts: &[DiskLayout]) -> NixModule {
 
     let devices = NixExpr::Attrs(BTreeMap::from([("disk".into(), NixExpr::Attrs(disks))]));
 
-    let mut module = NixModule::new().set("disko.devices", devices);
-    module
+    NixModule::new().set("disko.devices", devices)
 }
 
 impl ToNix for PartitionDef {
@@ -389,7 +376,7 @@ impl ToNix for PartitionDef {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::modules::disk::{
+    use crate::disk::{
         fs::{Fs, LinuxFs},
         size::{GiB, MiB},
     };
@@ -524,7 +511,7 @@ mod tests {
             label: Some("luks".into()),
             size: PartitionSize::remaining(),
             type_code: None,
-            content: Some(Content::Luks(crate::modules::disk::LuksContent::new(
+            content: Some(Content::Luks(crate::disk::LuksContent::new(
                 "crypted",
                 None,
                 Content::Filesystem(Fs::linux(LinuxFs::Ext4, "/")),
@@ -594,7 +581,7 @@ mod tests {
             label: Some("luks".into()),
             size: PartitionSize::Gib(Size::new(1)),
             type_code: None,
-            content: Some(Content::Luks(crate::modules::disk::LuksContent::new(
+            content: Some(Content::Luks(crate::disk::LuksContent::new(
                 "crypted",
                 None,
                 Content::Filesystem(Fs::linux(LinuxFs::Ext4, "/")),

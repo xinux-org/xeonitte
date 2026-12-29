@@ -1,5 +1,3 @@
-use crate::is_disk_busy;
-use crate::modules::disk;
 use crate::ui::list::list_model::ListItemMsgGeneric;
 use crate::ui::partitions::advanced::add_partition_dialog::{
     AddPartitionDialogInit, AddPartitionDialogOutput,
@@ -7,7 +5,6 @@ use crate::ui::partitions::advanced::add_partition_dialog::{
 use crate::ui::partitions::advanced::{LinuxFsUI, to_disko_str_ui};
 use crate::ui::partitions::partition_page::MOUNTPOINT_LIST;
 use crate::{
-    modules::disk::{DiskLayout, MiB, PartitionDef},
     ui::{
         list::list_model::ListItemMsg,
         partitions::advanced::{
@@ -17,6 +14,8 @@ use crate::{
     },
     utils::SizeType,
 };
+use disko::disk::{self, DiskLayout, MiB, PartitionDef};
+use disko::is_disk_busy;
 use gettextrs::gettext;
 use relm4::{adw::prelude::*, factory::*, *};
 

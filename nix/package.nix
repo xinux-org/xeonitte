@@ -31,13 +31,13 @@
 }:
 stdenv.mkDerivation {
   pname = "xeonitte";
-  version = "0.1.0";
+  version = "0.1.1";
 
   src = [ ../. ];
 
-  cargoDeps = rustPlatform.fetchCargoVendor {
-    src = ../.;
-    hash = "sha256-yjdD/LlSVyOPda8RW357uZSiPXagI8hvzT+f3g6KB7M=";
+  cargoDeps = rustPlatform.importCargoLock {
+    lockFile = ../Cargo.lock;
+    allowBuiltinFetchGit = true;
   };
 
   nativeBuildInputs = [

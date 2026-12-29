@@ -1,8 +1,8 @@
-use crate::is_disk_busy;
 use crate::{
     ui::partitions::partition_page::{PARTITION_BROKER, PartitionMsg},
     utils::i18n::i18n_f,
 };
+use disko::is_disk_busy;
 use relm4::{adw::prelude::*, factory::*, *};
 
 #[derive(Default, Debug, PartialEq, Eq, Clone)]

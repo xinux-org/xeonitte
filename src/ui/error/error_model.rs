@@ -1,10 +1,10 @@
 use crate::{
     config::TMPDIR,
-    modules::disk::unmount,
     ui::window::AppMsg,
     utils::report::{ErrorPhase, send_report},
 };
 use adw::prelude::*;
+use disko::disk::unmount;
 use gettextrs::gettext;
 use log::error;
 use relm4::*;

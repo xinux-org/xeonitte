@@ -1,13 +1,18 @@
 [package]
 name = "test-config"
-version = "0.1.0"
-edition = "2024"
+version.workspace = true
+edition.workspace = true
 
 [dependencies]
-anyhow = "1.0.102"
-log = "0.4.30"
+libparted.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+anyhow.workspace = true
+log.workspace = true
 
-xeonitte = {path = "../"}
+disko.workspace = true
+rand = "0.10.2"
+clap.workspace = true
 
 [[bin]]
 name = "test-config"
