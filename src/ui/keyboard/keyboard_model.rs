@@ -1,12 +1,16 @@
 use crate::ui::keyboard::dialog::{DIALOG_BROKER, Dialog, DialogMsg};
+use crate::ui::keyboard::layout_box::LayoutBox;
 use crate::ui::welcome::selector::SelectorInit;
 use crate::ui::{templates::base::BaseSeparator, window::AppMsg};
 use adw::prelude::*;
 use gettextrs::gettext;
 use gnome_desktop::{self, XkbInfo, XkbInfoExt};
 use log::trace;
+use relm4::factory::FactoryVecDeque;
 use relm4::*;
+use std::convert::identity;
 use std::process::Command;
+use vte::gtk::cairo::SubpixelOrder::Default;
 
 const GIO_INPUT_SOURCES: &str = "org.gnome.desktop.input-sources";
 
@@ -23,6 +27,8 @@ struct Layout {
 pub struct KeyboardModel {
     #[allow(clippy::type_complexity)]
     layouts: Vec<Layout>,
+    config_layouts: Vec<(String, String)>,
+    config_layouts_box: FactoryVecDeque<LayoutBox>,
     language: Option<String>,
     country: Option<String>,
     showall: bool,
@@ -42,6 +48,8 @@ pub enum KeyboardMsg {
     SetCountry(String, String),
     CheckSelected,
     OpenDialog, // Close,
+    AddLayout(String, String),
+    RemoveLayout(String),
 }
 
 #[relm4::component(pub)]
@@ -71,41 +79,10 @@ impl Component for KeyboardModel {
                     gtk::Box {
                         set_spacing: 32,
                         set_halign: gtk::Align::Center,
-                        gtk::Box {
-                            add_css_class: "card",
-                            set_halign: gtk::Align::Fill,
-                            set_height_request: 150,
-                            set_width_request: 210,
-                            gtk::Overlay {
-                                set_hexpand: true,
-                                gtk::Box{
-                                    set_halign: gtk::Align::Center,
-                                    set_valign: gtk::Align::Center,
-                                    gtk::Box {
-                                        set_orientation: gtk::Orientation::Vertical,
-                                        gtk::Button {
-                                            set_can_target: false,
-                                            add_css_class: "flat",
-                                            gtk::Image {
-                                                set_pixel_size: 64,
-                                                set_icon_name: "org.gnome.Settings-keyboard-symbolic".into(),
-                                            }
-                                        },
-                                        gtk::Label {
-                                            set_text: "English",
-                                        },
-                                    },
-                                },
-                                add_overlay = &gtk::Button {
-                                    set_icon_name: "user-trash",
-                                    add_css_class: "circular",
-                                    set_margin_all: 8,
-                                    set_halign: gtk::Align::End,
 
-                                    set_valign: gtk::Align::Start,
-                                }
-                            }
-                        },
+                        // layouts box
+                        model.config_layouts_box.widget(),
+
                         gtk::Button {
                             add_css_class: "card",
                             set_halign: gtk::Align::Fill,
@@ -184,12 +161,18 @@ impl Component for KeyboardModel {
             )
             .detach();
 
+        let config_layouts_box = FactoryVecDeque::builder()
+            .launch(gtk::Box::default())
+            .forward(sender.input_sender(), identity);
+
         let keyboard_settings = gtk::gio::Settings::new(GIO_INPUT_SOURCES);
         let model = KeyboardModel {
             xkb,
             language: Some("en".into()),
             country: Some("us".into()),
             layouts: layoutvec,
+            config_layouts: vec![],
+            config_layouts_box,
             showall: false,
             selected: None,
             // selectiongroup: gtk::CheckButton::new(),
@@ -356,6 +339,20 @@ impl Component for KeyboardModel {
             }
             KeyboardMsg::OpenDialog => {
                 self.dialog.widget().present(root.into());
+            }
+            KeyboardMsg::AddLayout(key, value) => {
+                // add new layout, don't add if it already exists
+                self.config_layouts
+                    .iter()
+                    .find(|(k, _v)| *k == key)
+                    .is_none()
+                    .then(|| self.config_layouts.push((key, value)));
+            }
+            KeyboardMsg::RemoveLayout(key) => {
+                self.config_layouts
+                    .iter()
+                    .position(|(k, _v)| *k == key)
+                    .map(|index| self.config_layouts.remove(index));
             }
         }
     }
