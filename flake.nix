@@ -21,7 +21,12 @@
   };
 
   outputs =
-    inputs@{ crane, flake-parts, ... }:
+    inputs@{
+      self,
+      crane,
+      flake-parts,
+      ...
+    }:
     flake-parts.lib.mkFlake { inherit inputs; } {
       systems = [
         "x86_64-linux"
@@ -39,6 +44,7 @@
           lib,
           pkgs,
           config,
+          system,
           ...
         }:
         let
@@ -124,6 +130,11 @@
         in
         {
           pre-commit.settings.hooks.treefmt.enable = true;
+
+          _module.args.pkgs = import inputs.nixpkgs {
+            inherit system;
+            overlays = [ inputs.self.overlays.default ];
+          };
 
           overlayAttrs = { inherit (config.packages) xeonitte; };
 
@@ -217,7 +228,12 @@
       flake = { config, ... }: {
         hydraJobs = config.packages.x86_64-linux;
 
-        nixosModules.xeonitte = import ./nix/module.nix;
+        nixosModules.xeonitte = {
+          imports = [
+            ./nix/module.nix
+          ];
+          nixpkgs.overlays = [ self.overlays.default ];
+        };
       };
     };
 }
