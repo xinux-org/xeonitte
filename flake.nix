@@ -133,6 +133,8 @@
           };
 
           checks = {
+            auto-start = pkgs.callPackage ./nix/checks.nix { inherit inputs; };
+
             clippy = craneLib.cargoClippy (
               commonArgs
               // {
@@ -215,7 +217,7 @@
       flake = { config, ... }: {
         hydraJobs = config.packages.x86_64-linux;
 
-        nixosModules.xeonitte = ./nix/module.nix;
+        nixosModules.xeonitte = import ./nix/module.nix;
       };
     };
 }
