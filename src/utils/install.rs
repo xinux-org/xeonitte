@@ -33,7 +33,7 @@ pub enum InstallAsyncMsg {
         String,
         Option<String>,
         Option<String>,
-        Option<String>,
+        Option<Vec<String>>,
         Box<PartitionSchema>,
         Box<Option<UserConfig>>,
         // Listconfig

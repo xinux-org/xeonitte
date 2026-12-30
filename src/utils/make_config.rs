@@ -13,7 +13,7 @@ pub struct MakeConfig {
     pub id: String,
     pub language: Option<String>,
     pub timezone: Option<String>,
-    pub keyboard: Option<String>,
+    pub keyboard: Option<Vec<String>>,
     pub user: Option<UserConfig>,
     pub list: HashMap<String, HashMap<String, Choice>>,
     pub bootdisk: Option<String>,
@@ -167,34 +167,37 @@ modules.xinux.language = "{}";"#,
                 );
             }
 
-            if let Some(keymap) = &makeconfig.keyboard {
-                if keymap.contains('+') {
-                    let mut split = keymap.split('+');
-                    if let (Some(layout), Some(variant)) = (split.next(), split.next()) {
+            if let Some(keymaps) = &makeconfig.keyboard {
+                // take only first child, which is English US layout
+                keymaps.first().map(|keymap| {
+                    if keymap.contains('+') {
+                        let mut split = keymap.split('+');
+                        if let (Some(layout), Some(variant)) = (split.next(), split.next()) {
+                            config = config.replace(
+                                "@KEYBOARD@",
+                                &format!(
+                                    r#"  # Set the keyboard layout.
+                    services.xserver.xkb = {{
+                    layout = "{}";
+                    variant = "{}";
+                    }};
+                    console.useXkbConfig = true;"#,
+                                    layout, variant
+                                ),
+                            );
+                        }
+                    } else {
                         config = config.replace(
                             "@KEYBOARD@",
                             &format!(
                                 r#"  # Set the keyboard layout.
-services.xserver.xkb = {{
-layout = "{}";
-variant = "{}";
-}};
-console.useXkbConfig = true;"#,
-                                layout, variant
+                    services.xserver.xkb.layout = "{}";
+                    console.useXkbConfig = true;"#,
+                                keymap
                             ),
                         );
                     }
-                } else {
-                    config = config.replace(
-                        "@KEYBOARD@",
-                        &format!(
-                            r#"  # Set the keyboard layout.
-services.xserver.xkb.layout = "{}";
-console.useXkbConfig = true;"#,
-                            keymap
-                        ),
-                    );
-                }
+                });
             }
 
             if let Some(user) = &makeconfig.user {

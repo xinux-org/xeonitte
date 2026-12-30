@@ -1,3 +1,4 @@
+use crate::modules::disk::layout;
 use crate::ui::keyboard::dialog::{DIALOG_BROKER, Dialog, DialogMsg};
 use crate::ui::keyboard::layout_box::LayoutBox;
 use crate::ui::welcome::selector::SelectorInit;
@@ -29,8 +30,8 @@ pub struct KeyboardModel {
     layouts: Vec<Layout>,
     config_layouts: Vec<(String, String)>,
     config_layouts_box: FactoryVecDeque<LayoutBox>,
-    language: Option<String>,
-    country: Option<String>,
+    // language: Option<String>,
+    // country: Option<String>,
     showall: bool,
     // selectiongroup: gtk::CheckButton,
     selected: Option<String>,
@@ -45,7 +46,7 @@ pub struct KeyboardModel {
 pub enum KeyboardMsg {
     ToggleShowall,
     SetSelected(Option<String>),
-    SetCountry(String, String),
+    // SetCountry(String, String),
     CheckSelected,
     OpenDialog, // Close,
     AddLayout(String, String),
@@ -168,8 +169,8 @@ impl Component for KeyboardModel {
         let keyboard_settings = gtk::gio::Settings::new(GIO_INPUT_SOURCES);
         let model = KeyboardModel {
             xkb,
-            language: Some("en".into()),
-            country: Some("us".into()),
+            // language: Some("en".into()),
+            // country: Some("us".into()),
             layouts: layoutvec,
             config_layouts: vec![],
             config_layouts_box,
@@ -181,6 +182,9 @@ impl Component for KeyboardModel {
             keyboard_settings,
             dialog,
         };
+
+        // set us keyboard as default
+        sender.input(KeyboardMsg::SetSelected(Some("us".into())));
 
         let widgets = view_output!();
 
@@ -199,12 +203,23 @@ impl Component for KeyboardModel {
                 // self.selectiongroup.set_active(layout_title.is_none());
                 sender.output(AppMsg::SetCanGoForward(layout_title.is_some()));
 
-                if layout_title.is_some() {
-                    sender.output(AppMsg::SetKeyboardConfig(layout_title.clone()));
-                }
-
                 self.selected = layout_title;
-                if let Some(selected) = &self.selected {
+
+                self.selected.as_ref().map(|selected| {
+                    self.layouts
+                        .iter()
+                        .find(|Layout { title, .. }| title == selected)
+                        .map(|layout| {
+                            self.config_layouts
+                                .push((layout.title.clone(), layout.name.clone()));
+
+                            let config: Vec<String> = self
+                                .config_layouts
+                                .iter()
+                                .map(|(key, _value)| key.into())
+                                .collect();
+                            sender.output(AppMsg::SetKeyboardConfig(config.into()));
+                        });
                     let selected_xkb: [(&str, &String); 1] = [("xkb", selected)];
                     self.keyboard_settings
                         .set_value("sources", &selected_xkb.to_variant());
@@ -221,7 +236,7 @@ impl Component for KeyboardModel {
                     } else {
                         let _ = Command::new("setxkbmap").arg(selected).spawn();
                     }
-                }
+                });
             }
             KeyboardMsg::CheckSelected => {
                 trace!("KeyboardMsg::CheckSelected {}", self.selected.is_some());
@@ -238,105 +253,108 @@ impl Component for KeyboardModel {
                 // }
                 self.showall = !self.showall;
             }
-            KeyboardMsg::SetCountry(language, country) => {
-                let layouts = self
-                    .layouts
-                    .iter()
-                    .filter_map(|layout| {
-                        layout
-                            .language
-                            .eq(&language.to_lowercase())
-                            .then_some(layout.title.clone())
-                    })
-                    .collect::<Vec<_>>();
-                let mut shortvec = layouts
-                    .iter()
-                    .filter(|k| !k.contains('-') && !k.contains('_'))
-                    .filter_map(|x| {
-                        self.xkb
-                            .layout_info(x)
-                            .map(|(name, lang, country, variant)| {
-                                Some((
-                                    x.to_string(),
-                                    (
-                                        name?.to_string(),
-                                        lang?.to_string(),
-                                        country?.to_string(),
-                                        variant?.to_string(),
-                                    ),
-                                ))
-                            })?
-                    })
-                    .collect::<Vec<_>>();
-
-                if shortvec.is_empty() {
-                    return;
-                }
-
-                shortvec.sort_by(|a, b| {
-                    if a.0 == country.to_lowercase() {
-                        return std::cmp::Ordering::Less;
-                    } else if b.0 == country.to_lowercase() {
-                        return std::cmp::Ordering::Greater;
-                    };
-                    if a.0.contains('+') && !b.0.contains('+') {
-                        return std::cmp::Ordering::Greater;
-                    } else if b.0.contains('+') && !a.0.contains('+') {
-                        return std::cmp::Ordering::Less;
-                    };
-                    a.0.cmp(&b.0)
-                });
-                self.selected = if let Some(y) = {
-                    shortvec
-                        .iter()
-                        .filter(|(x, _)| x.contains("latin"))
-                        .collect::<Vec<_>>()
-                        .first()
-                        .map(|(x, _)| x.clone())
-                } {
-                    Some(y)
-                } else if shortvec.iter().any(|(k, _)| k == &country.to_lowercase()) {
-                    Some(country.to_lowercase())
-                } else {
-                    shortvec.first().map(|(k, _)| k.to_string())
-                };
-
-                // self.shortkbdbox.remove_all();
-                // for (layout, (name, _lang, _country, _variant)) in shortvec.iter().take(8) {
-                //     view! {
-                //         row = adw::PreferencesRow {
-                //             set_title: name,
-                //             set_activatable: true,
-                //             #[wrap(Some)]
-                //             set_child = &gtk::Box {
-                //                 set_orientation: gtk::Orientation::Horizontal,
-                //                 set_spacing: 6,
-                //                 set_margin_start: 15,
-                //                 set_margin_end: 7,
-                //                 set_margin_top: 15,
-                //                 set_margin_bottom: 15,
-                //                 gtk::Label {
-                //                     set_label: name,
-                //                 },
-                //                 #[template]
-                //                 BaseSeparator,
-                //                 #[name(rowbtn)]
-                //                 gtk::CheckButton {
-                //                     set_halign: gtk::Align::End,
-                //                     set_group: Some(&self.selectiongroup),
-                //                     connect_toggled[sender, layout] => move |x| {
-                //                         if x.is_active() {
-                //                             sender.input(KeyboardMsg::SetSelected(Some(layout.to_string())))
-                //                         }
-                //                     }
-                //                 }
-                //             }
-                //         }
-                //     }
-                //     self.shortkbdbox.append(&row);
-                //     rowbtn.set_active(Some(&layout.to_string()) == self.selected.as_ref());
-                // }
-            }
+            //             KeyboardMsg::SetCountry(language, country) => {
+            //                 dbg!(&language, &country);
+            //                 let layouts = self
+            //                     .layouts
+            //                     .iter()
+            //                     .filter_map(|layout| {
+            //                         layout
+            //                             .language
+            //                             .eq(&language.to_lowercase())
+            //                             .then_some(layout.title.clone())
+            //                     })
+            //                     .collect::<Vec<_>>();
+            //                 dbg!(&layouts);
+            //                 let mut shortvec = layouts
+            //                     .iter()
+            //                     .filter(|k| !k.contains('-') && !k.contains('_'))
+            //                     .filter_map(|x| {
+            //                         self.xkb
+            //                             .layout_info(x)
+            //                             .map(|(name, lang, country, variant)| {
+            //                                 Some((
+            //                                     x.to_string(),
+            //                                     (
+            //                                         name?.to_string(),
+            //                                         lang?.to_string(),
+            //                                         country?.to_string(),
+            //                                         variant?.to_string(),
+            //                                     ),
+            //                                 ))
+            //                             })?
+            //                     })
+            //                     .collect::<Vec<_>>();
+            //
+            //                 dbg!(&shortvec);
+            //                 if shortvec.is_empty() {
+            //                     return;
+            //                 }
+            //
+            //                 shortvec.sort_by(|a, b| {
+            //                     if a.0 == country.to_lowercase() {
+            //                         return std::cmp::Ordering::Less;
+            //                     } else if b.0 == country.to_lowercase() {
+            //                         return std::cmp::Ordering::Greater;
+            //                     };
+            //                     if a.0.contains('+') && !b.0.contains('+') {
+            //                         return std::cmp::Ordering::Greater;
+            //                     } else if b.0.contains('+') && !a.0.contains('+') {
+            //                         return std::cmp::Ordering::Less;
+            //                     };
+            //                     a.0.cmp(&b.0)
+            //                 });
+            //                 self.selected = if let Some(y) = {
+            //                     shortvec
+            //                         .iter()
+            //                         .filter(|(x, _)| x.contains("latin"))
+            //                         .collect::<Vec<_>>()
+            //                         .first()
+            //                         .map(|(x, _)| x.clone())
+            //                 } {
+            //                     Some(y)
+            //                 } else if shortvec.iter().any(|(k, _)| k == &country.to_lowercase()) {
+            //                     Some(country.to_lowercase())
+            //                 } else {
+            //                     shortvec.first().map(|(k, _)| k.to_string())
+            //                 };
+            //
+            //                 // self.shortkbdbox.remove_all();
+            //                 // for (layout, (name, _lang, _country, _variant)) in shortvec.iter().take(8) {
+            //                 //     view! {
+            //                 //         row = adw::PreferencesRow {
+            //                 //             set_title: name,
+            //                 //             set_activatable: true,
+            //                 //             #[wrap(Some)]
+            //                 //             set_child = &gtk::Box {
+            //                 //                 set_orientation: gtk::Orientation::Horizontal,
+            //                 //                 set_spacing: 6,
+            //                 //                 set_margin_start: 15,
+            //                 //                 set_margin_end: 7,
+            //                 //                 set_margin_top: 15,
+            //                 //                 set_margin_bottom: 15,
+            //                 //                 gtk::Label {
+            //                 //                     set_label: name,
+            //                 //                 },
+            //                 //                 #[template]
+            //                 //                 BaseSeparator,
+            //                 //                 #[name(rowbtn)]
+            //                 //                 gtk::CheckButton {
+            //                 //                     set_halign: gtk::Align::End,
+            //                 //                     set_group: Some(&self.selectiongroup),
+            //                 //                     connect_toggled[sender, layout] => move |x| {
+            //                 //                         if x.is_active() {
+            //                 //                             sender.input(KeyboardMsg::SetSelected(Some(layout.to_string())))
+            //                 //                         }
+            //                 //                     }
+            //                 //                 }
+            //                 //             }
+            //                 //         }
+            //                 //     }
+            //                 //     self.shortkbdbox.append(&row);
+            //                 //     rowbtn.set_active(Some(&layout.to_string()) == self.selected.as_ref());
+            //                 // }
+            //             }
             KeyboardMsg::OpenDialog => {
                 self.dialog.widget().present(root.into());
             }

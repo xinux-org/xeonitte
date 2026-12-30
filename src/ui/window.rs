@@ -51,7 +51,7 @@ pub struct AppModel {
     current_page: u32,
 
     languageconfig: Option<String>,
-    keyboardconfig: Option<String>,
+    keyboardconfig: Option<Vec<String>>,
     timezoneconfig: Option<String>,
     disk_schema: PartitionSchema,
     disko_config: NixModule,
@@ -78,7 +78,7 @@ pub enum AppMsg {
     SetCanGoForward(bool),
     SetStackPage(StackPage),
     SetLanguageConfig(Option<String>),
-    SetKeyboardConfig(Option<String>),
+    SetKeyboardConfig(Option<Vec<String>>),
     SetTimezoneConfig(Option<String>),
     SetPartitionConfig(PartitionSchema),
     SetUserConfig(Option<UserConfig>),
@@ -591,14 +591,14 @@ impl Component for AppModel {
                 self.install
                     .emit(InstallMsg::SetLocale(self.languageconfig.clone()));
 
-                if let Some(language) = &self.languageconfig
-                    && let (Ok(lang), Ok(country)) = (
-                        get_lang(language.to_string()),
-                        get_country(language.to_string()),
-                    )
-                {
-                    self.keyboard.emit(KeyboardMsg::SetCountry(lang, country));
-                }
+                // if let Some(language) = &self.languageconfig
+                //     && let (Ok(lang), Ok(country)) = (
+                //         get_lang(language.to_string()),
+                //         get_country(language.to_string()),
+                //     )
+                // {
+                //     self.keyboard.emit(KeyboardMsg::SetCountry(lang, country));
+                // }
             }
             AppMsg::SetKeyboardConfig(keyboard) => {
                 self.keyboardconfig = keyboard;

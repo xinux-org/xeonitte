@@ -1,3 +1,4 @@
+use crate::modules::disk::layout;
 use crate::ui::partitions::partition_page::{FullDiskOptions, PartitionSchema};
 use crate::ui::summary::summary_factory::Partition;
 use crate::ui::window::{AppMsg, UserConfig};
@@ -26,7 +27,7 @@ pub struct SummaryModel {
 pub enum SummaryMsg {
     SetConfig(
         Option<String>,
-        Option<String>,
+        Option<Vec<String>>,
         Option<String>,
         PartitionSchema,
         Box<Option<UserConfig>>,
@@ -229,7 +230,11 @@ impl SimpleComponent for SummaryModel {
                     languageconfig, keyboardconfig, timezoneconfig, debugpartition, debuguser
                 );
                 self.languageconfig = languageconfig;
-                self.keyboardconfig = keyboardconfig;
+                self.keyboardconfig = keyboardconfig.map(|layouts| {
+                    layouts
+                        .iter()
+                        .fold(String::new(), |_, val| format!("{val}, "))
+                });
                 self.timezoneconfig = timezoneconfig;
                 self.disk_schema = disk_schema;
                 self.userconfig = *userconfig;
