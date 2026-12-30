@@ -133,7 +133,7 @@
           };
 
           checks = {
-            auto-start = pkgs.callPackage ./nix/checks.nix { inherit inputs; };
+            auto-start = pkgs.callPackage ./nix/auto-start.nix { inherit inputs; };
 
             clippy = craneLib.cargoClippy (
               commonArgs
