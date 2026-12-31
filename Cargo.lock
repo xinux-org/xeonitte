@@ -4922,11 +4922,7 @@ dependencies = [
  "anyhow",
  "clap",
  "disko",
- "libparted",
  "log",
- "rand 0.10.5",
- "serde",
- "serde_json",
 ]
 
 [[package]]

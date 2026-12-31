@@ -42,7 +42,7 @@
           pkg-config
           rustPlatform.bindgenHook
         ];
-        buildInputs = with pkgs; [ parted ];
+        # buildInputs = with pkgs; [ ];
       };
 
       generatedConfigs = pkgs.runCommand "generated-disks-config" { buildInputs = [ testConfig ]; } ''
